@@ -6,7 +6,11 @@
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
-    "dev": "node --watch src/server.js"
+    "dev": "node --watch src/server.js",
+    "cf:dev": "wrangler dev",
+    "cf:deploy": "wrangler deploy",
+    "cf:migrate:local": "wrangler d1 migrations apply devlinks-pro-db --local",
+    "cf:migrate:remote": "wrangler d1 migrations apply devlinks-pro-db --remote"
   },
   "engines": {
     "node": ">=22.5.0"
@@ -15,5 +19,8 @@
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "multer": "^2.0.2"
+  },
+  "devDependencies": {
+    "wrangler": "^4.168.0"
   }
 }

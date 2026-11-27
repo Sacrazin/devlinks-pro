@@ -303,11 +303,53 @@ $('profileForm').addEventListener('submit', async (e) => {
   }
 });
 
+// Compress & resize large static avatars (JPG/PNG/WEBP) client-side so they load fast and fit cleanly in D1
+async function optimizeAvatarFile(file) {
+  if (!file || file.type === 'image/gif') return file;
+  const maxDim = 512;
+  const maxDirectBytes = 350 * 1024;
+  if (file.size <= maxDirectBytes) return file;
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+      const width = Math.max(1, Math.round(img.width * scale));
+      const height = Math.max(1, Math.round(img.height * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return resolve(file);
+      ctx.drawImage(img, 0, 0, width, height);
+
+      const outputType = file.type === 'image/png' ? 'image/webp' : 'image/jpeg';
+      const outputExt = outputType === 'image/webp' ? '.webp' : '.jpg';
+      canvas.toBlob(
+        (blob) => {
+          if (!blob || blob.size >= file.size) return resolve(file);
+          resolve(new File([blob], `avatar${outputExt}`, { type: outputType }));
+        },
+        outputType,
+        0.86
+      );
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(file);
+    };
+    img.src = objectUrl;
+  });
+}
+
 // Avatar file upload (click + drag-and-drop)
 async function uploadAvatarFile(file) {
   if (!file) return;
+  const optimized = await optimizeAvatarFile(file);
   const formData = new FormData();
-  formData.append('avatar', file);
+  formData.append('avatar', optimized);
   try {
     const res = await api('/api/admin/avatar', {
       method: 'POST',
