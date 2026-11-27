@@ -24,6 +24,7 @@ const state = {
   editingSocialId: null,
   previewTheme: 'dark',
   dragLinkId: null,
+  dragSocialId: null,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -772,8 +773,9 @@ function renderAdminSocials() {
         : '';
 
       return `
-        <div class="item-row ${social.is_active ? '' : 'is-inactive'}">
+        <div class="item-row ${social.is_active ? '' : 'is-inactive'}" draggable="true" data-social-id="${social.id}">
           <div class="item-row__main">
+            <span class="drag-handle" title="Arraste para reordenar">⠿</span>
             <div class="item-icon-badge">${getSocialSvg(social.platform)}</div>
             <div class="item-info">
               <div class="item-info__title">${escapeHtml(social.label || getSocialName(social.platform))}</div>
@@ -887,6 +889,52 @@ function bindSocialRowEvents() {
       } catch (err) {
         showToast(err.message, 'error');
       }
+    });
+  });
+
+  // Drag and drop reordering
+  container.querySelectorAll('.item-row[data-social-id]').forEach((row) => {
+    row.addEventListener('dragstart', (e) => {
+      if (state.editingSocialId) {
+        e.preventDefault();
+        return;
+      }
+      state.dragSocialId = Number(row.dataset.socialId);
+      row.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+    });
+
+    row.addEventListener('dragend', () => {
+      state.dragSocialId = null;
+      row.classList.remove('dragging');
+      container.querySelectorAll('.item-row').forEach((r) => r.classList.remove('drag-over'));
+    });
+
+    row.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      if (state.dragSocialId && Number(row.dataset.socialId) !== state.dragSocialId) {
+        row.classList.add('drag-over');
+      }
+    });
+
+    row.addEventListener('dragleave', () => {
+      row.classList.remove('drag-over');
+    });
+
+    row.addEventListener('drop', (e) => {
+      e.preventDefault();
+      row.classList.remove('drag-over');
+      const targetId = Number(row.dataset.socialId);
+      if (!state.dragSocialId || state.dragSocialId === targetId) return;
+
+      const list = [...state.socials];
+      const fromIdx = list.findIndex((s) => s.id === state.dragSocialId);
+      const toIdx = list.findIndex((s) => s.id === targetId);
+      if (fromIdx === -1 || toIdx === -1) return;
+
+      const [moved] = list.splice(fromIdx, 1);
+      list.splice(toIdx, 0, moved);
+      persistSocialsOrder(list.map((s) => s.id));
     });
   });
 }
