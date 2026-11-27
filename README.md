@@ -1,6 +1,8 @@
 # DevLinks Pro
 
-Um agregador de links moderno inspirado no **DevLinks** (com modo claro/escuro e visual glassmorphism), evoluído para um app **Full-Stack com painel administrativo**, **banco de dados SQLite** e **upload de foto de perfil** — sem precisar mexer em HTML nem fazer commit a cada alteração.
+Um agregador de links moderno inspirado no **DevLinks** (com modo claro/escuro e visual glassmorphism), evoluído para um app **Full-Stack com painel administrativo**, **banco de dados SQLite / Cloudflare D1**, **upload de foto de perfil** e **meta tags Open Graph dinâmicas** — sem precisar mexer em HTML nem fazer commit a cada alteração.
+
+🔗 **Demo ao vivo:** https://links.sacrazin.workers.dev
 
 ## Recursos
 
@@ -42,15 +44,20 @@ Depois acesse:
 
 ## Como publicar na Cloudflare (Grátis, sem cartão)
 
-1. Faça login uma vez na sua conta Cloudflare:
+1. Copie o arquivo de exemplo da Cloudflare:
+   ```bash
+   cp wrangler.example.jsonc wrangler.jsonc
+   ```
+2. Faça login na sua conta Cloudflare e crie seu banco D1:
    ```bash
    npx wrangler login
+   npx wrangler d1 create devlinks-pro-db
    ```
-2. Faça o deploy do Worker + arquivos estáticos + banco D1:
+3. Cole o `database_id` retornado no seu `wrangler.jsonc` e faça o deploy:
    ```bash
    npm run cf:deploy
    ```
-3. *(Opcional)* Se quiser pré-definir a senha do painel como segredo:
+4. *(Opcional)* Se quiser pré-definir a senha do painel como segredo:
    ```bash
    npx wrangler secret put ADMIN_PASSWORD
    ```
