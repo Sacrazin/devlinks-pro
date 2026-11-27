@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Painel Admin • DevLinks Studio</title>
+  <link rel="stylesheet" href="/css/shared.css" />
+  <link rel="stylesheet" href="/css/admin.css" />
+</head>
+<body>
+  <!-- Auth Screen (Setup or Login) -->
+  <section class="auth-screen hidden" id="authScreen">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <span class="brand-dot"></span>
+        <span>DevLinks Studio</span>
+      </div>
+      <h1 class="auth-title" id="authTitle">Entrar no Painel</h1>
+      <p class="auth-subtitle" id="authSubtitle">
+        Digite sua senha de administrador para editar seus links e perfil.
+      </p>
+
+      <form id="authForm" class="auth-form">
+        <div class="field">
+          <label for="authPassword" id="authPasswordLabel">Senha</label>
+          <div class="password-wrap">
+            <input
+              type="password"
+              id="authPassword"
+              required
+              minlength="4"
+              autocomplete="current-password"
+              placeholder="Digite sua senha"
+            />
+            <button type="button" class="icon-btn-inline" id="toggleAuthPwd" title="Mostrar/ocultar senha">
+              👁
+            </button>
+          </div>
+        </div>
+
+        <div class="field hidden" id="authConfirmWrap">
+          <label for="authPasswordConfirm">Confirmar senha</label>
+          <input
+            type="password"
+            id="authPasswordConfirm"
+            minlength="4"
+            autocomplete="new-password"
+            placeholder="Repita a senha"
+          />
+        </div>
+
+        <p class="form-error hidden" id="authError"></p>
+
+        <button type="submit" class="btn btn--primary btn--full" id="authSubmitBtn">
+          Entrar
+        </button>
+      </form>
+
+      <a href="/" class="auth-back-link">← Voltar para a página pública</a>
+    </div>
+  </section>
+
+  <!-- Main Admin Studio -->
+  <div class="studio-shell hidden" id="studioShell">
+    <header class="studio-header">
+      <div class="studio-header__inner">
+        <div class="studio-brand">
+          <span class="brand-dot"></span>
+          <span class="studio-brand__name">DevLinks Studio</span>
+        </div>
+
+        <div class="studio-header__actions">
+          <a href="/" target="_blank" rel="noopener" class="btn btn--ghost btn--sm">
+            Ver página ↗
+          </a>
+          <button type="button" class="btn btn--ghost btn--sm" id="logoutBtn">
+            Sair
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="studio-main">
+      <!-- Left: Editor -->
+      <section class="editor-column">
+        <nav class="studio-tabs" role="tablist" aria-label="Seções do painel">
+          <button type="button" class="tab-btn active" data-tab="profile" role="tab" aria-selected="true">
+            Perfil
+          </button>
+          <button type="button" class="tab-btn" data-tab="links" role="tab" aria-selected="false">
+            Links <span class="tab-badge" id="linksCountBadge">0</span>
+          </button>
+          <button type="button" class="tab-btn" data-tab="socials" role="tab" aria-selected="false">
+            Redes Sociais <span class="tab-badge" id="socialsCountBadge">0</span>
+          </button>
+          <button type="button" class="tab-btn" data-tab="security" role="tab" aria-selected="false">
+            Segurança
+          </button>
+        </nav>
+
+        <!-- TAB 1: PROFILE -->
+        <div class="tab-panel active" id="tab-profile">
+          <div class="panel-card">
+            <div class="panel-card__head">
+              <h2>Foto de Perfil</h2>
+              <p>Envie uma imagem do seu computador (JPG, PNG, WEBP ou GIF até 5 MB) ou use um link externo.</p>
+            </div>
+
+            <div class="avatar-editor">
+              <div class="avatar-editor__preview" id="adminAvatarPreview"></div>
+
+              <div class="avatar-editor__controls">
+                <div class="upload-dropzone" id="avatarDropzone">
+                  <input type="file" id="avatarFileInput" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+                  <span class="upload-dropzone__title">Clique ou arraste uma foto aqui</span>
+                  <span class="upload-dropzone__hint">Recomendado: imagem quadrada (ex: 400×400)</span>
+                </div>
+
+                <div class="avatar-actions-row">
+                  <button type="button" class="btn btn--secondary btn--sm" id="uploadAvatarBtn">
+                    Escolher arquivo
+                  </button>
+                  <button type="button" class="btn btn--danger-ghost btn--sm" id="removeAvatarBtn">
+                    Remover foto
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="field" style="margin-top: 16px;">
+              <label for="profileAvatarUrl">Ou cole a URL de uma imagem externa</label>
+              <input
+                type="url"
+                id="profileAvatarUrl"
+                placeholder="https://github.com/sacrazin.png"
+              />
+            </div>
+          </div>
+
+          <form class="panel-card" id="profileForm">
+            <div class="panel-card__head">
+              <h2>Informações do Perfil</h2>
+              <p>Essas informações aparecem no topo da sua página de links.</p>
+            </div>
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="profileDisplayName">Nome de exibição</label>
+                <input
+                  type="text"
+                  id="profileDisplayName"
+                  maxlength="80"
+                  placeholder="Ex: Sacrazin"
+                />
+              </div>
+
+              <div class="field">
+                <label for="profileHandle">@usuário (handle)</label>
+                <input
+                  type="text"
+                  id="profileHandle"
+                  maxlength="50"
+                  required
+                  placeholder="@sacrazin"
+                />
+              </div>
+            </div>
+
+            <div class="field">
+              <div class="field-label-row">
+                <label for="profileBio">Bio / Descrição</label>
+                <span class="char-counter" id="bioCounter">0 / 260</span>
+              </div>
+              <textarea
+                id="profileBio"
+                rows="3"
+                maxlength="260"
+                placeholder="Fale um pouco sobre você, seus projetos ou o que as pessoas vão encontrar aqui..."
+              ></textarea>
+            </div>
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="profileFooter">Texto do rodapé</label>
+                <input
+                  type="text"
+                  id="profileFooter"
+                  maxlength="120"
+                  placeholder="Feito com ♥ por @sacrazin"
+                />
+              </div>
+
+              <div class="field">
+                <label>Tema padrão dos visitantes</label>
+                <div class="segmented" id="defaultThemeGroup">
+                  <button type="button" class="segmented__btn" data-theme="dark">🌙 Escuro</button>
+                  <button type="button" class="segmented__btn" data-theme="light">☀️ Claro</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel-card__footer">
+              <button type="submit" class="btn btn--primary" id="saveProfileBtn">
+                Salvar Perfil
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- TAB 2: LINKS -->
+        <div class="tab-panel" id="tab-links">
+          <form class="panel-card" id="addLinkForm">
+            <div class="panel-card__head">
+              <h2>Adicionar Novo Link</h2>
+              <p>Crie botões destacados que aparecerão na sua página principal.</p>
+            </div>
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="newLinkTitle">Título do botão *</label>
+                <input
+                  type="text"
+                  id="newLinkTitle"
+                  required
+                  maxlength="100"
+                  placeholder="Ex: Meu Portfólio no GitHub"
+                />
+              </div>
+
+              <div class="field">
+                <label for="newLinkUrl">URL de destino *</label>
+                <input
+                  type="text"
+                  id="newLinkUrl"
+                  required
+                  placeholder="https://github.com/sacrazin"
+                />
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="newLinkSubtitle">Subtítulo (opcional)</label>
+                <input
+                  type="text"
+                  id="newLinkSubtitle"
+                  maxlength="140"
+                  placeholder="Breve descrição abaixo do título"
+                />
+              </div>
+
+              <div class="field">
+                <label for="newLinkIcon">Ícone ou Emoji (opcional)</label>
+                <div class="icon-select-row">
+                  <select id="newLinkIcon"></select>
+                  <input
+                    type="text"
+                    id="newLinkEmoji"
+                    maxlength="4"
+                    placeholder="ou emoji 🚀"
+                    title="Opcional: digite um emoji personalizado"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div class="panel-card__footer">
+              <button type="submit" class="btn btn--primary">
+                + Adicionar Link
+              </button>
+            </div>
+          </form>
+
+          <div class="panel-card">
+            <div class="panel-card__head">
+              <h2>Seus Links</h2>
+              <p>Arraste pelo ícone <strong>⠿</strong> (ou use as setas) para reordenar. Você pode ocultar um link sem apagá-lo.</p>
+            </div>
+
+            <div class="items-list" id="adminLinksList"></div>
+          </div>
+        </div>
+
+        <!-- TAB 3: SOCIALS -->
+        <div class="tab-panel" id="tab-socials">
+          <form class="panel-card" id="addSocialForm">
+            <div class="panel-card__head">
+              <h2>Adicionar Rede Social</h2>
+              <p>Os ícones aparecem na barra inferior da sua página.</p>
+            </div>
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="newSocialPlatform">Plataforma *</label>
+                <select id="newSocialPlatform"></select>
+              </div>
+
+              <div class="field">
+                <label for="newSocialUrl">URL ou E-mail *</label>
+                <input
+                  type="text"
+                  id="newSocialUrl"
+                  required
+                  placeholder="https://discord.gg/..."
+                />
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="newSocialLabel">Texto do tooltip (opcional)</label>
+              <input
+                type="text"
+                id="newSocialLabel"
+                maxlength="60"
+                placeholder="Ex: Meu servidor no Discord"
+              />
+            </div>
+
+            <div class="panel-card__footer">
+              <button type="submit" class="btn btn--primary">
+                + Adicionar Rede Social
+              </button>
+            </div>
+          </form>
+
+          <div class="panel-card">
+            <div class="panel-card__head">
+              <h2>Ícones Ativos</h2>
+              <p>Edite URLs, reordene ou oculte redes sociais quando quiser.</p>
+            </div>
+
+            <div class="items-list" id="adminSocialsList"></div>
+          </div>
+        </div>
+
+        <!-- TAB 4: SECURITY & BACKUP -->
+        <div class="tab-panel" id="tab-security">
+          <form class="panel-card" id="changePasswordForm">
+            <div class="panel-card__head">
+              <h2>Alterar Senha de Administrador</h2>
+              <p>Outras sessões abertas serão desconectadas automaticamente por segurança.</p>
+            </div>
+
+            <div class="field">
+              <label for="currentPassword">Senha atual</label>
+              <input type="password" id="currentPassword" required autocomplete="current-password" />
+            </div>
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="newPassword">Nova senha</label>
+                <input type="password" id="newPassword" required minlength="4" autocomplete="new-password" />
+              </div>
+
+              <div class="field">
+                <label for="confirmNewPassword">Confirmar nova senha</label>
+                <input type="password" id="confirmNewPassword" required minlength="4" autocomplete="new-password" />
+              </div>
+            </div>
+
+            <div class="panel-card__footer">
+              <button type="submit" class="btn btn--primary">Atualizar Senha</button>
+            </div>
+          </form>
+
+          <div class="panel-card">
+            <div class="panel-card__head">
+              <h2>Backup & Restauração (JSON)</h2>
+              <p>Exporte todos os seus dados (perfil, links e redes) ou importe um backup anterior.</p>
+            </div>
+
+            <div class="backup-actions">
+              <button type="button" class="btn btn--secondary" id="exportBackupBtn">
+                ⬇ Exportar Backup JSON
+              </button>
+              <label class="btn btn--ghost" for="importBackupInput">
+                ⬆ Importar Backup JSON
+                <input type="file" id="importBackupInput" accept="application/json,.json" hidden />
+              </label>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Live Phone Preview -->
+      <aside class="preview-column">
+        <div class="preview-sticky">
+          <div class="preview-bar">
+            <span class="preview-bar__label">Pré-visualização ao vivo</span>
+            <div class="segmented segmented--sm" id="previewThemeToggle">
+              <button type="button" class="segmented__btn active" data-preview-theme="dark">Escuro</button>
+              <button type="button" class="segmented__btn" data-preview-theme="light">Claro</button>
+            </div>
+          </div>
+
+          <div class="phone-frame">
+            <div class="phone-notch"></div>
+            <div class="preview-phone" id="previewPhone">
+              <div class="preview-profile">
+                <div class="preview-avatar" id="previewAvatar"></div>
+                <div class="preview-name" id="previewName"></div>
+                <div class="preview-handle" id="previewHandle"></div>
+                <div class="preview-bio" id="previewBio"></div>
+
+                <div class="preview-switch-wrap">
+                  <div class="theme-switch" aria-hidden="true">
+                    <span class="theme-switch__knob" id="previewSwitchKnob"></span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="preview-links" id="previewLinks"></div>
+              <div class="preview-socials" id="previewSocials"></div>
+              <div class="preview-footer" id="previewFooter"></div>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script type="module" src="/js/admin.js"></script>
+</body>
+</html>
