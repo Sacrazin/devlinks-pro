@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -7,6 +8,7 @@
   <link rel="stylesheet" href="/css/shared.css" />
   <link rel="stylesheet" href="/css/admin.css" />
 </head>
+
 <body>
   <!-- Auth Screen (Setup or Login) -->
   <section class="auth-screen hidden" id="authScreen">
@@ -24,14 +26,8 @@
         <div class="field">
           <label for="authPassword" id="authPasswordLabel">Senha</label>
           <div class="password-wrap">
-            <input
-              type="password"
-              id="authPassword"
-              required
-              minlength="4"
-              autocomplete="current-password"
-              placeholder="Digite sua senha"
-            />
+            <input type="password" id="authPassword" required minlength="4" autocomplete="current-password"
+              placeholder="Digite sua senha" />
             <button type="button" class="icon-btn-inline" id="toggleAuthPwd" title="Mostrar/ocultar senha">
               👁
             </button>
@@ -40,13 +36,8 @@
 
         <div class="field hidden" id="authConfirmWrap">
           <label for="authPasswordConfirm">Confirmar senha</label>
-          <input
-            type="password"
-            id="authPasswordConfirm"
-            minlength="4"
-            autocomplete="new-password"
-            placeholder="Repita a senha"
-          />
+          <input type="password" id="authPasswordConfirm" minlength="4" autocomplete="new-password"
+            placeholder="Repita a senha" />
         </div>
 
         <p class="form-error hidden" id="authError"></p>
@@ -129,11 +120,7 @@
 
             <div class="field" style="margin-top: 16px;">
               <label for="profileAvatarUrl">Ou cole a URL de uma imagem externa</label>
-              <input
-                type="url"
-                id="profileAvatarUrl"
-                placeholder="https://github.com/sacrazin.png"
-              />
+              <input type="url" id="profileAvatarUrl" placeholder="https://github.com/sacrazin.png" />
             </div>
           </div>
 
@@ -146,23 +133,12 @@
             <div class="form-grid">
               <div class="field">
                 <label for="profileDisplayName">Nome de exibição</label>
-                <input
-                  type="text"
-                  id="profileDisplayName"
-                  maxlength="80"
-                  placeholder="Ex: Sacrazin"
-                />
+                <input type="text" id="profileDisplayName" maxlength="80" placeholder="Ex: Sacrazin" />
               </div>
 
               <div class="field">
                 <label for="profileHandle">@usuário (handle)</label>
-                <input
-                  type="text"
-                  id="profileHandle"
-                  maxlength="50"
-                  required
-                  placeholder="@sacrazin"
-                />
+                <input type="text" id="profileHandle" maxlength="50" required placeholder="@sacrazin" />
               </div>
             </div>
 
@@ -171,23 +147,14 @@
                 <label for="profileBio">Bio / Descrição</label>
                 <span class="char-counter" id="bioCounter">0 / 260</span>
               </div>
-              <textarea
-                id="profileBio"
-                rows="3"
-                maxlength="260"
-                placeholder="Fale um pouco sobre você, seus projetos ou o que as pessoas vão encontrar aqui..."
-              ></textarea>
+              <textarea id="profileBio" rows="3" maxlength="260"
+                placeholder="Fale um pouco sobre você, seus projetos ou o que as pessoas vão encontrar aqui..."></textarea>
             </div>
 
             <div class="form-grid">
               <div class="field">
                 <label for="profileFooter">Texto do rodapé</label>
-                <input
-                  type="text"
-                  id="profileFooter"
-                  maxlength="120"
-                  placeholder="Feito com ♥ por @sacrazin"
-                />
+                <input type="text" id="profileFooter" maxlength="120" placeholder="Feito com ♥ por @sacrazin" />
               </div>
 
               <div class="field">
@@ -218,48 +185,29 @@
             <div class="form-grid">
               <div class="field">
                 <label for="newLinkTitle">Título do botão *</label>
-                <input
-                  type="text"
-                  id="newLinkTitle"
-                  required
-                  maxlength="100"
-                  placeholder="Ex: Meu Portfólio no GitHub"
-                />
+                <input type="text" id="newLinkTitle" required maxlength="100"
+                  placeholder="Ex: Meu Portfólio no GitHub" />
               </div>
 
               <div class="field">
                 <label for="newLinkUrl">URL de destino *</label>
-                <input
-                  type="text"
-                  id="newLinkUrl"
-                  required
-                  placeholder="https://github.com/sacrazin"
-                />
+                <input type="text" id="newLinkUrl" required placeholder="https://github.com/sacrazin" />
               </div>
             </div>
 
             <div class="form-grid">
               <div class="field">
                 <label for="newLinkSubtitle">Subtítulo (opcional)</label>
-                <input
-                  type="text"
-                  id="newLinkSubtitle"
-                  maxlength="140"
-                  placeholder="Breve descrição abaixo do título"
-                />
+                <input type="text" id="newLinkSubtitle" maxlength="140"
+                  placeholder="Breve descrição abaixo do título" />
               </div>
 
               <div class="field">
                 <label for="newLinkIcon">Ícone ou Emoji (opcional)</label>
                 <div class="icon-select-row">
                   <select id="newLinkIcon"></select>
-                  <input
-                    type="text"
-                    id="newLinkEmoji"
-                    maxlength="4"
-                    placeholder="ou emoji 🚀"
-                    title="Opcional: digite um emoji personalizado"
-                  />
+                  <input type="text" id="newLinkEmoji" maxlength="4" placeholder="ou emoji 🚀"
+                    title="Opcional: digite um emoji personalizado" />
                 </div>
               </div>
             </div>
@@ -274,7 +222,8 @@
           <div class="panel-card">
             <div class="panel-card__head">
               <h2>Seus Links</h2>
-              <p>Arraste pelo ícone <strong>⠿</strong> (ou use as setas) para reordenar. Você pode ocultar um link sem apagá-lo.</p>
+              <p>Arraste pelo ícone <strong>⠿</strong> (ou use as setas) para reordenar. Você pode ocultar um link sem
+                apagá-lo.</p>
             </div>
 
             <div class="items-list" id="adminLinksList"></div>
@@ -297,23 +246,13 @@
 
               <div class="field">
                 <label for="newSocialUrl">URL ou E-mail *</label>
-                <input
-                  type="text"
-                  id="newSocialUrl"
-                  required
-                  placeholder="https://discord.gg/..."
-                />
+                <input type="text" id="newSocialUrl" required placeholder="https://discord.gg/..." />
               </div>
             </div>
 
             <div class="field">
               <label for="newSocialLabel">Texto do tooltip (opcional)</label>
-              <input
-                type="text"
-                id="newSocialLabel"
-                maxlength="60"
-                placeholder="Ex: Meu servidor no Discord"
-              />
+              <input type="text" id="newSocialLabel" maxlength="60" placeholder="Ex: Meu servidor no Discord" />
             </div>
 
             <div class="panel-card__footer">
@@ -423,4 +362,5 @@
 
   <script type="module" src="/js/admin.js"></script>
 </body>
+
 </html>
