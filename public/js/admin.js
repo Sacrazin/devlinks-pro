@@ -710,7 +710,7 @@ $('addSocialForm').addEventListener('submit', async (e) => {
     $('newSocialLabel').value = '';
     renderAdminSocials();
     renderLivePreview();
-    showToast('Rede social adicionada!');
+    showToast('Plataforma adicionada!');
   } catch (err) {
     showToast(err.message, 'error');
   }
@@ -725,7 +725,7 @@ async function persistSocialsOrder(orderedIds) {
     state.socials = res.socials;
     renderAdminSocials();
     renderLivePreview();
-    showToast('Ordem das redes salva!');
+    showToast('Ordem das plataformas salva!');
   } catch (err) {
     showToast(err.message, 'error');
   }
@@ -736,7 +736,7 @@ function renderAdminSocials() {
   const container = $('adminSocialsList');
 
   if (state.socials.length === 0) {
-    container.innerHTML = `<div class="item-empty">Nenhuma rede social cadastrada ainda.</div>`;
+    container.innerHTML = `<div class="item-empty">Nenhuma plataforma cadastrada ainda.</div>`;
     return;
   }
 
@@ -869,7 +869,7 @@ function bindSocialRowEvents() {
         state.editingSocialId = null;
         renderAdminSocials();
         renderLivePreview();
-        showToast('Rede social atualizada!');
+        showToast('Plataforma atualizada!');
       } catch (err) {
         showToast(err.message, 'error');
       }
@@ -879,13 +879,13 @@ function bindSocialRowEvents() {
   container.querySelectorAll('[data-delete-social]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const id = Number(btn.dataset.deleteSocial);
-      if (!confirm('Deseja excluir esta rede social?')) return;
+      if (!confirm('Deseja excluir esta plataforma?')) return;
       try {
         await api(`/api/admin/socials/${id}`, { method: 'DELETE' });
         state.socials = state.socials.filter((s) => s.id !== id);
         renderAdminSocials();
         renderLivePreview();
-        showToast('Rede social removida.');
+        showToast('Plataforma removida.');
       } catch (err) {
         showToast(err.message, 'error');
       }
@@ -988,7 +988,7 @@ $('importBackupInput').addEventListener('change', async (e) => {
   try {
     const text = await file.text();
     const parsed = JSON.parse(text);
-    if (!confirm('Isso substituirá seu perfil, links e redes sociais atuais pelos do backup. Continuar?')) {
+    if (!confirm('Isso substituirá seu perfil, links e plataformas atuais pelos do backup. Continuar?')) {
       return;
     }
     const res = await api('/api/admin/import', {

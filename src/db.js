@@ -75,6 +75,7 @@ export const ALLOWED_SOCIAL_PLATFORMS = new Set([
   'youtube',
   'github',
   'steam',
+  'roblox',
   'x',
   'linkedin',
   'tiktok',

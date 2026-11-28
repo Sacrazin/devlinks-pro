@@ -10,7 +10,7 @@ Um agregador de links moderno inspirado no **DevLinks** (com modo claro/escuro e
   - Avatar circular (com upload ou URL externa), nome de exibição, `@usuário` e bio.
   - Alternância suave entre **Modo Escuro** e **Modo Claro** (com tema padrão configurável).
   - Links estilizados com glassmorphism, ícones/emojis e subtítulos opcionais.
-  - Barra de ícones de redes sociais (Discord, Instagram, YouTube, GitHub, Steam, X, LinkedIn, TikTok, Twitch, Spotify, WhatsApp, E-mail e Website).
+  - Barra de ícones de plataformas (Discord, Instagram, YouTube, GitHub, Steam, Roblox, X, LinkedIn, TikTok, Twitch, Spotify, WhatsApp, E-mail e Website).
   - **Meta tags Open Graph dinâmicas** (`og:title`, `og:description`, `og:image`, `og:url`, `twitter:card`, `theme-color`) para exibir um card/embed bonito no Discord e redes sociais, atualizado automaticamente conforme você edita o perfil no `/admin`.
 - **Painel administrativo (`/admin`)**:
   - Protegido por senha (configurada na primeira abertura pela própria interface ou via `ADMIN_PASSWORD`).
