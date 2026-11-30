@@ -1,8 +1,17 @@
+import { normalizeUsername, normalizeEmail } from '../shared/validation.js';
+import {
+  getUserById,
+  getUserByUsername,
+  getUserByEmail,
+  getUserWithCredentialsByIdentifier,
+  createUserAccount,
+} from './db.js';
+
 const COOKIE_NAME = 'devlinks_session';
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7 days
+const RESET_TOKEN_TTL_MS = 1000 * 60 * 30; // 30 minutes
 const PBKDF2_ITERATIONS = 100000;
-const MAX_ATTEMPTS = 12;
-const WINDOW_MS = 5 * 60 * 1000;
+const MIN_PASSWORD_LENGTH = 6;
 
 const textEncoder = new TextEncoder();
 
@@ -28,6 +37,11 @@ function randomHex(byteLength) {
   const bytes = new Uint8Array(byteLength);
   crypto.getRandomValues(bytes);
   return bytesToHex(bytes);
+}
+
+async function sha256Hex(value) {
+  const digest = await crypto.subtle.digest('SHA-256', textEncoder.encode(String(value)));
+  return bytesToHex(new Uint8Array(digest));
 }
 
 function constantTimeEqual(a, b) {
@@ -71,46 +85,75 @@ async function hashPassword(password) {
   return { hash: bytesToHex(derived), salt };
 }
 
-export async function isPasswordConfigured(db) {
-  const row = await db.prepare('SELECT id FROM auth_config WHERE id = 1').first();
-  return Boolean(row);
-}
-
-export async function setAdminPassword(db, newPassword) {
-  const trimmed = String(newPassword ?? '');
-  if (trimmed.length < 4) {
-    throw new Error('A senha deve ter pelo menos 4 caracteres.');
+export function validateNewPassword(password) {
+  const str = String(password ?? '');
+  if (str.length < MIN_PASSWORD_LENGTH) {
+    throw new Error(`A senha deve ter pelo menos ${MIN_PASSWORD_LENGTH} caracteres.`);
   }
-  const { hash, salt } = await hashPassword(trimmed);
-  await db
-    .prepare(
-      `INSERT INTO auth_config (id, password_hash, password_salt, updated_at)
-       VALUES (1, ?, ?, datetime('now'))
-       ON CONFLICT(id) DO UPDATE SET
-         password_hash = excluded.password_hash,
-         password_salt = excluded.password_salt,
-         updated_at = datetime('now')`
-    )
-    .bind(hash, salt)
-    .run();
-}
-
-export async function seedAdminPasswordFromEnv(db, env) {
-  const envPass = String(env?.ADMIN_PASSWORD ?? '').trim();
-  if (envPass && !(await isPasswordConfigured(db))) {
-    await setAdminPassword(db, envPass);
+  if (str.length > 128) {
+    throw new Error('A senha deve ter no máximo 128 caracteres.');
   }
+  return str;
 }
 
-export async function verifyAdminPassword(db, password) {
+export async function registerUser(db, { username, email, password, displayName = '' }) {
+  const cleanUsername = normalizeUsername(username);
+  const cleanEmail = normalizeEmail(email);
+  const cleanPassword = validateNewPassword(password);
+
+  if (await getUserByUsername(db, cleanUsername)) {
+    throw new Error(`O @${cleanUsername} já está em uso. Escolha outro nome de usuário.`);
+  }
+  if (await getUserByEmail(db, cleanEmail)) {
+    throw new Error('Este e-mail já está cadastrado. Tente entrar ou recuperar sua senha.');
+  }
+
+  const { hash, salt } = await hashPassword(cleanPassword);
+  return createUserAccount(db, {
+    username: cleanUsername,
+    email: cleanEmail,
+    passwordHash: hash,
+    passwordSalt: salt,
+    displayName,
+  });
+}
+
+export async function authenticateUser(db, { identifier, password }) {
+  const record = await getUserWithCredentialsByIdentifier(db, identifier);
+  if (!record) return null;
+  const derived = await derivePbkdf2(String(password ?? ''), record.password_salt);
+  const stored = hexToBytes(record.password_hash);
+  if (!constantTimeEqual(derived, stored)) return null;
+  return {
+    id: record.id,
+    username: record.username,
+    email: record.email,
+    role: record.role,
+    created_at: record.created_at,
+  };
+}
+
+export async function verifyUserPassword(db, userId, password) {
   const row = await db
-    .prepare('SELECT password_hash, password_salt FROM auth_config WHERE id = 1')
+    .prepare('SELECT password_hash, password_salt FROM users WHERE id = ?')
+    .bind(userId)
     .first();
   if (!row) return false;
   const derived = await derivePbkdf2(String(password ?? ''), row.password_salt);
   const stored = hexToBytes(row.password_hash);
   return constantTimeEqual(derived, stored);
 }
+
+export async function setUserPassword(db, userId, newPassword) {
+  const clean = validateNewPassword(newPassword);
+  const { hash, salt } = await hashPassword(clean);
+  await db
+    .prepare('UPDATE users SET password_hash = ?, password_salt = ? WHERE id = ?')
+    .bind(hash, salt, userId)
+    .run();
+}
+
+/* ==================== Sessions ==================== */
 
 export function parseCookies(cookieHeader = '') {
   const result = {};
@@ -129,14 +172,16 @@ export function parseCookies(cookieHeader = '') {
   return result;
 }
 
-export async function createSession(db, request) {
+export async function createSession(db, request, userId) {
   const now = Date.now();
   const token = randomHex(32);
   const expiresAt = now + SESSION_TTL_MS;
 
   await db.batch([
     db.prepare('DELETE FROM sessions WHERE expires_at <= ?').bind(now),
-    db.prepare('INSERT INTO sessions (token, expires_at) VALUES (?, ?)').bind(token, expiresAt),
+    db
+      .prepare('INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)')
+      .bind(token, userId, expiresAt),
   ]);
 
   const url = new URL(request.url);
@@ -164,21 +209,24 @@ export async function destroySession(db, request) {
   return `${COOKIE_NAME}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0`;
 }
 
-export async function destroyOtherSessions(db, currentToken) {
+export async function destroyOtherSessions(db, userId, currentToken) {
   if (currentToken) {
-    await db.prepare('DELETE FROM sessions WHERE token != ?').bind(currentToken).run();
+    await db
+      .prepare('DELETE FROM sessions WHERE user_id = ? AND token != ?')
+      .bind(userId, currentToken)
+      .run();
   } else {
-    await db.prepare('DELETE FROM sessions').run();
+    await db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId).run();
   }
 }
 
-export async function getSessionToken(db, request) {
+export async function getAuthContext(db, request) {
   const cookies = parseCookies(request.headers.get('cookie') || '');
   const token = cookies[COOKIE_NAME];
   if (!token) return null;
 
   const row = await db
-    .prepare('SELECT token, expires_at FROM sessions WHERE token = ?')
+    .prepare('SELECT token, user_id, expires_at FROM sessions WHERE token = ?')
     .bind(token)
     .first();
   if (!row) return null;
@@ -186,44 +234,117 @@ export async function getSessionToken(db, request) {
     await db.prepare('DELETE FROM sessions WHERE token = ?').bind(token).run();
     return null;
   }
-  return row.token;
+
+  const user = await getUserById(db, row.user_id);
+  if (!user) {
+    await db.prepare('DELETE FROM sessions WHERE token = ?').bind(token).run();
+    return null;
+  }
+
+  return { sessionToken: row.token, user };
 }
 
-export async function checkLoginRateLimit(db, ip) {
+/* ==================== Password Reset ==================== */
+
+export async function createPasswordResetToken(db, email) {
+  const cleanEmail = normalizeEmail(email);
+  const user = await getUserByEmail(db, cleanEmail);
+  if (!user) return null;
+
+  const rawToken = randomHex(32);
+  const tokenHash = await sha256Hex(rawToken);
+  const now = Date.now();
+  const expiresAt = now + RESET_TOKEN_TTL_MS;
+
+  await db.batch([
+    db.prepare('DELETE FROM password_resets WHERE user_id = ? OR expires_at <= ?').bind(user.id, now),
+    db
+      .prepare('INSERT INTO password_resets (token_hash, user_id, expires_at, used) VALUES (?, ?, ?, 0)')
+      .bind(tokenHash, user.id, expiresAt),
+  ]);
+
+  return {
+    user,
+    rawToken,
+    expiresMinutes: Math.round(RESET_TOKEN_TTL_MS / 60000),
+  };
+}
+
+export async function verifyPasswordResetToken(db, rawToken) {
+  const clean = String(rawToken ?? '').trim();
+  if (!clean) return null;
+  const tokenHash = await sha256Hex(clean);
+  const row = await db
+    .prepare('SELECT token_hash, user_id, expires_at, used FROM password_resets WHERE token_hash = ?')
+    .bind(tokenHash)
+    .first();
+  if (!row || row.used || row.expires_at <= Date.now()) return null;
+
+  const user = await getUserById(db, row.user_id);
+  if (!user) return null;
+  return { tokenHash, user };
+}
+
+export async function consumePasswordResetToken(db, rawToken, newPassword) {
+  const verified = await verifyPasswordResetToken(db, rawToken);
+  if (!verified) {
+    throw new Error('Link de recuperação inválido ou expirado. Solicite um novo.');
+  }
+
+  const cleanPassword = validateNewPassword(newPassword);
+  const { hash, salt } = await hashPassword(cleanPassword);
+
+  await db.batch([
+    db
+      .prepare('UPDATE users SET password_hash = ?, password_salt = ? WHERE id = ?')
+      .bind(hash, salt, verified.user.id),
+    db.prepare('UPDATE password_resets SET used = 1 WHERE token_hash = ?').bind(verified.tokenHash),
+    db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(verified.user.id),
+  ]);
+
+  return verified.user;
+}
+
+/* ==================== Rate Limiting (D1-backed) ==================== */
+
+export async function checkRateLimit(db, bucket, ip, { maxAttempts = 12 } = {}) {
+  const key = `${bucket}:${ip}`;
   const now = Date.now();
   const row = await db
     .prepare('SELECT count, reset_at FROM login_attempts WHERE ip = ?')
-    .bind(ip)
+    .bind(key)
     .first();
   if (!row || now > row.reset_at) {
     return { allowed: true };
   }
-  if (row.count >= MAX_ATTEMPTS) {
+  if (row.count >= maxAttempts) {
     const secondsLeft = Math.ceil((row.reset_at - now) / 1000);
     return { allowed: false, secondsLeft };
   }
   return { allowed: true };
 }
 
-export async function recordLoginFailure(db, ip) {
+export async function recordRateHit(db, bucket, ip, { windowMs = 5 * 60 * 1000 } = {}) {
+  const key = `${bucket}:${ip}`;
   const now = Date.now();
   const row = await db
     .prepare('SELECT count, reset_at FROM login_attempts WHERE ip = ?')
-    .bind(ip)
+    .bind(key)
     .first();
   if (!row || now > row.reset_at) {
     await db
       .prepare('INSERT OR REPLACE INTO login_attempts (ip, count, reset_at) VALUES (?, 1, ?)')
-      .bind(ip, now + WINDOW_MS)
+      .bind(key, now + windowMs)
       .run();
   } else {
     await db
       .prepare('UPDATE login_attempts SET count = count + 1 WHERE ip = ?')
-      .bind(ip)
+      .bind(key)
       .run();
   }
 }
 
-export async function clearLoginFailures(db, ip) {
-  await db.prepare('DELETE FROM login_attempts WHERE ip = ?').bind(ip).run();
+export async function clearRateHits(db, bucket, ip) {
+  const key = `${bucket}:${ip}`;
+  await db.prepare('DELETE FROM login_attempts WHERE ip = ?').bind(key).run();
 }

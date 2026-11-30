@@ -9,7 +9,13 @@ import {
 } from './icons.js';
 
 const state = {
-  authConfigured: false,
+  user: null,
+  authMode: 'login',
+  resetToken: null,
+  allowRegistration: true,
+  modStats: null,
+  modUsers: [],
+  modSearch: '',
   profile: {
     display_name: '',
     handle: '@usuario',
@@ -63,76 +69,214 @@ async function api(url, options = {}) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     if (res.status === 401 && url.startsWith('/api/admin/')) {
-      showAuthScreen(true);
+      showAuthScreen('login');
     }
     throw new Error(data.error || 'Ocorreu um erro na requisição.');
   }
   return data;
 }
 
-/* ==================== Auth Flow ==================== */
+/* ==================== Auth Flow (Login / Register / Forgot / Reset) ==================== */
 
-function showAuthScreen(configured) {
-  state.authConfigured = configured;
-  $('studioShell').classList.add('hidden');
-  $('authScreen').classList.remove('hidden');
+function clearAuthAlerts() {
   $('authError').classList.add('hidden');
-  $('authPassword').value = '';
-  $('authPasswordConfirm').value = '';
-
-  if (!configured) {
-    $('authTitle').textContent = 'Configuração Inicial';
-    $('authSubtitle').textContent =
-      'Crie sua senha de administrador para proteger o painel. Você poderá alterá-la quando quiser.';
-    $('authPasswordLabel').textContent = 'Nova senha (mín. 4 caracteres)';
-    $('authConfirmWrap').classList.remove('hidden');
-    $('authPasswordConfirm').required = true;
-    $('authSubmitBtn').textContent = 'Criar senha e entrar';
-  } else {
-    $('authTitle').textContent = 'Entrar no Painel';
-    $('authSubtitle').textContent =
-      'Digite sua senha de administrador para gerenciar seu perfil e seus links.';
-    $('authPasswordLabel').textContent = 'Senha';
-    $('authConfirmWrap').classList.add('hidden');
-    $('authPasswordConfirm').required = false;
-    $('authSubmitBtn').textContent = 'Entrar';
-  }
-  setTimeout(() => $('authPassword').focus(), 40);
+  $('authError').textContent = '';
+  $('authSuccess').classList.add('hidden');
+  $('authSuccess').innerHTML = '';
 }
 
-$('toggleAuthPwd').addEventListener('click', () => {
-  const input = $('authPassword');
-  input.type = input.type === 'password' ? 'text' : 'password';
+function showAuthError(message) {
+  $('authError').textContent = message;
+  $('authError').classList.remove('hidden');
+}
+
+function setAuthMode(mode) {
+  state.authMode = mode;
+  clearAuthAlerts();
+
+  const showSwitcher = mode === 'login' || mode === 'register';
+  $('authSwitcher').classList.toggle('hidden', !showSwitcher);
+
+  document.querySelectorAll('[data-auth-mode]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.authMode === mode);
+  });
+
+  $('loginForm').classList.toggle('hidden', mode !== 'login');
+  $('registerForm').classList.toggle('hidden', mode !== 'register');
+  $('forgotForm').classList.toggle('hidden', mode !== 'forgot');
+  $('resetForm').classList.toggle('hidden', mode !== 'reset');
+
+  if (mode === 'login') {
+    $('authTitle').textContent = 'Entrar na sua conta';
+    $('authSubtitle').textContent = 'Acesse seu painel para editar perfil, links e plataformas.';
+    setTimeout(() => $('loginIdentifier').focus(), 40);
+  } else if (mode === 'register') {
+    $('authTitle').textContent = 'Criar sua página';
+    $('authSubtitle').textContent = 'Escolha seu @usuário, cadastre seu e-mail e personalize seus links.';
+    if (!state.allowRegistration) {
+      showAuthError('Novos cadastros estão temporariamente pausados pelo administrador.');
+    }
+    setTimeout(() => $('regUsername').focus(), 40);
+  } else if (mode === 'forgot') {
+    $('authTitle').textContent = 'Recuperar senha';
+    $('authSubtitle').textContent = 'Informe seu e-mail cadastrado para receber o link de redefinição.';
+    setTimeout(() => $('forgotEmail').focus(), 40);
+  } else if (mode === 'reset') {
+    $('authTitle').textContent = 'Criar nova senha';
+    $('authSubtitle').textContent = 'Escolha uma nova senha para voltar a acessar sua conta.';
+    setTimeout(() => $('resetNewPassword').focus(), 40);
+  }
+}
+
+function showAuthScreen(mode = 'login') {
+  state.user = null;
+  $('studioShell').classList.add('hidden');
+  $('authScreen').classList.remove('hidden');
+  setAuthMode(mode);
+}
+
+document.querySelectorAll('[data-auth-mode]').forEach((btn) => {
+  btn.addEventListener('click', () => setAuthMode(btn.dataset.authMode));
 });
 
-$('authForm').addEventListener('submit', async (e) => {
+document.querySelectorAll('[data-toggle-pwd]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const input = $(btn.dataset.togglePwd);
+    if (input) input.type = input.type === 'password' ? 'text' : 'password';
+  });
+});
+
+$('openForgotBtn').addEventListener('click', () => setAuthMode('forgot'));
+$('backToLoginFromForgot').addEventListener('click', () => setAuthMode('login'));
+$('backToLoginFromReset').addEventListener('click', () => {
+  window.history.replaceState({}, '', '/admin');
+  state.resetToken = null;
+  setAuthMode('login');
+});
+
+$('regUsername').addEventListener('input', () => {
+  const clean = $('regUsername').value.trim().replace(/^@+/, '').toLowerCase() || 'seunome';
+  $('regUrlPreview').textContent = `Sua página ficará em ${window.location.origin}/@${clean}`;
+});
+
+$('loginForm').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const errorEl = $('authError');
-  errorEl.classList.add('hidden');
+  clearAuthAlerts();
 
-  const password = $('authPassword').value;
-  if (!state.authConfigured) {
-    const confirmPwd = $('authPasswordConfirm').value;
-    if (password !== confirmPwd) {
-      errorEl.textContent = 'As senhas não coincidem.';
-      errorEl.classList.remove('hidden');
-      return;
-    }
-  }
-
-  const btn = $('authSubmitBtn');
+  const btn = $('loginSubmitBtn');
   btn.disabled = true;
   try {
-    const endpoint = state.authConfigured ? '/api/auth/login' : '/api/auth/setup';
-    await api(endpoint, {
+    await api('/api/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ password }),
+      body: JSON.stringify({
+        identifier: $('loginIdentifier').value.trim(),
+        password: $('loginPassword').value,
+      }),
     });
+    $('loginPassword').value = '';
     await loadAdminStudio();
-    showToast(state.authConfigured ? 'Login realizado com sucesso!' : 'Senha criada! Bem-vindo ao painel.');
+    showToast('Login realizado com sucesso!');
   } catch (err) {
-    errorEl.textContent = err.message;
-    errorEl.classList.remove('hidden');
+    showAuthError(err.message);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$('registerForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  clearAuthAlerts();
+
+  const password = $('regPassword').value;
+  const confirmPwd = $('regPasswordConfirm').value;
+  if (password !== confirmPwd) {
+    showAuthError('As senhas não coincidem.');
+    return;
+  }
+
+  const btn = $('registerSubmitBtn');
+  btn.disabled = true;
+  try {
+    await api('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({
+        username: $('regUsername').value.trim(),
+        display_name: $('regDisplayName').value.trim(),
+        email: $('regEmail').value.trim(),
+        password,
+      }),
+    });
+    $('registerForm').reset();
+    await loadAdminStudio();
+    showToast('Conta criada! Bem-vindo ao DevLinks Studio.');
+  } catch (err) {
+    showAuthError(err.message);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$('forgotForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  clearAuthAlerts();
+
+  const btn = $('forgotSubmitBtn');
+  btn.disabled = true;
+  try {
+    const res = await api('/api/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email: $('forgotEmail').value.trim() }),
+    });
+
+    const box = $('authSuccess');
+    box.innerHTML = `<p>${escapeHtml(res.message)}</p>`;
+    if (res.devResetUrl) {
+      box.innerHTML += `
+        <div class="dev-preview-box">
+          <span><strong>🧪 Protótipo local:</strong> sem servidor de e-mail configurado, use o link simulado abaixo para testar:</span>
+          <a href="${escapeHtml(res.devResetUrl)}">Abrir link de redefinição de senha →</a>
+        </div>
+      `;
+    }
+    box.classList.remove('hidden');
+  } catch (err) {
+    showAuthError(err.message);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$('resetForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  clearAuthAlerts();
+
+  const newPassword = $('resetNewPassword').value;
+  const confirmPwd = $('resetConfirmPassword').value;
+  if (newPassword !== confirmPwd) {
+    showAuthError('As senhas não coincidem.');
+    return;
+  }
+
+  const btn = $('resetSubmitBtn');
+  btn.disabled = true;
+  try {
+    const res = await api('/api/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({
+        token: state.resetToken,
+        newPassword,
+      }),
+    });
+    state.resetToken = null;
+    window.history.replaceState({}, '', '/admin');
+    $('resetForm').reset();
+    setAuthMode('login');
+    $('loginIdentifier').value = res.username ? `@${res.username}` : '';
+    const box = $('authSuccess');
+    box.innerHTML = `<p>Senha redefinida com sucesso! Agora você já pode entrar com sua nova senha.</p>`;
+    box.classList.remove('hidden');
+  } catch (err) {
+    showAuthError(err.message);
   } finally {
     btn.disabled = false;
   }
@@ -140,8 +284,19 @@ $('authForm').addEventListener('submit', async (e) => {
 
 $('logoutBtn').addEventListener('click', async () => {
   await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
-  showAuthScreen(true);
-  showToast('Você saiu do painel.');
+  showAuthScreen('login');
+  showToast('Você saiu da sua conta.');
+});
+
+$('copyMyLinkBtn').addEventListener('click', async () => {
+  if (!state.user?.username) return;
+  const url = `${window.location.origin}/@${state.user.username}`;
+  try {
+    await navigator.clipboard.writeText(url);
+    showToast(`Link copiado: /@${state.user.username}`);
+  } catch {
+    showToast(url);
+  }
 });
 
 /* ==================== Tabs ==================== */
@@ -941,6 +1096,21 @@ function bindSocialRowEvents() {
 
 /* ==================== Security & Backup Tab ==================== */
 
+$('accountEmailForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try {
+    const res = await api('/api/auth/account', {
+      method: 'PUT',
+      body: JSON.stringify({ email: $('accountEmail').value.trim() }),
+    });
+    state.user = res.user;
+    $('accountEmail').value = res.user.email || '';
+    showToast('E-mail da conta atualizado!');
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+});
+
 $('changePasswordForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const currentPassword = $('currentPassword').value;
@@ -1008,13 +1178,150 @@ $('importBackupInput').addEventListener('change', async (e) => {
   }
 });
 
+/* ==================== Owner Moderation Tab ==================== */
+
+async function loadModerationOverview() {
+  if (state.user?.role !== 'owner') return;
+  try {
+    const data = await api('/api/owner/overview');
+    state.modStats = data.stats;
+    state.modUsers = data.users || [];
+    renderModerationTab();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+function renderModerationTab() {
+  if (state.user?.role !== 'owner') return;
+  const stats = state.modStats || { totalUsers: 0, totalLinks: 0, totalSocials: 0, allowRegistration: true };
+  $('usersCountBadge').textContent = stats.totalUsers;
+  $('modStatUsers').textContent = stats.totalUsers;
+  $('modStatLinks').textContent = stats.totalLinks;
+  $('modStatSocials').textContent = stats.totalSocials;
+  $('modAllowRegToggle').checked = Boolean(stats.allowRegistration);
+
+  const query = state.modSearch.trim().toLowerCase();
+  const filtered = state.modUsers.filter((u) => {
+    if (!query) return true;
+    return (
+      u.username.toLowerCase().includes(query) ||
+      (u.display_name || '').toLowerCase().includes(query) ||
+      (u.email || '').toLowerCase().includes(query)
+    );
+  });
+
+  const container = $('modUsersList');
+  if (filtered.length === 0) {
+    container.innerHTML = `<div class="item-empty">Nenhuma conta encontrada para essa busca.</div>`;
+    return;
+  }
+
+  container.innerHTML = filtered
+    .map((u) => {
+      const initials = escapeHtml(getInitials(u.display_name, `@${u.username}`));
+      const avatarHtml = u.avatar_url
+        ? `<img src="${escapeHtml(u.avatar_url)}" alt="@${escapeHtml(u.username)}" onerror="this.remove()" />`
+        : initials;
+      const isOwner = u.role === 'owner';
+      const roleBadge = isOwner ? `<span class="mod-role-badge">Dono</span>` : '';
+      const createdDate = (u.created_at || '').slice(0, 10);
+      const deleteBtn = isOwner
+        ? ''
+        : `<button type="button" class="mini-btn mini-btn--danger" data-mod-delete-user="${u.id}" data-mod-username="${escapeHtml(u.username)}" title="Excluir conta">✕</button>`;
+
+      return `
+        <div class="item-row">
+          <div class="item-row__main">
+            <div class="mod-user-avatar">${avatarHtml}</div>
+            <div class="item-info">
+              <div class="item-info__title">
+                @${escapeHtml(u.username)}${roleBadge}
+                ${u.display_name ? `<span style="font-weight:400;color:var(--text-secondary);"> • ${escapeHtml(u.display_name)}</span>` : ''}
+              </div>
+              <div class="item-info__url">${escapeHtml(u.email)}</div>
+              <div class="mod-user-meta">
+                ${u.links_count} link${u.links_count === 1 ? '' : 's'} • ${u.socials_count} plataforma${u.socials_count === 1 ? '' : 's'}${createdDate ? ` • Criada em ${escapeHtml(createdDate)}` : ''}
+              </div>
+            </div>
+            <div class="item-actions">
+              <a href="/@${encodeURIComponent(u.username)}" target="_blank" rel="noopener" class="btn btn--ghost btn--sm" title="Inspecionar página">
+                Ver ↗
+              </a>
+              ${deleteBtn}
+            </div>
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+
+  container.querySelectorAll('[data-mod-delete-user]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const id = Number(btn.dataset.modDeleteUser);
+      const uname = btn.dataset.modUsername;
+      if (
+        !confirm(
+          `Excluir permanentemente a conta @${uname}?\n\nTodos os links, plataformas, foto e sessões dessa conta serão removidos.`
+        )
+      ) {
+        return;
+      }
+      try {
+        const res = await api(`/api/owner/users/${id}`, { method: 'DELETE' });
+        state.modStats = res.stats;
+        state.modUsers = res.users || [];
+        renderModerationTab();
+        showToast(`Conta @${uname} excluída.`);
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+  });
+}
+
+$('modSearchInput')?.addEventListener('input', () => {
+  state.modSearch = $('modSearchInput').value;
+  renderModerationTab();
+});
+
+$('modAllowRegToggle')?.addEventListener('change', async () => {
+  const nextVal = $('modAllowRegToggle').checked;
+  try {
+    const res = await api('/api/owner/settings', {
+      method: 'PUT',
+      body: JSON.stringify({ allowRegistration: nextVal }),
+    });
+    state.modStats = res.stats;
+    state.allowRegistration = Boolean(res.stats.allowRegistration);
+    showToast(nextVal ? 'Novos cadastros reativados!' : 'Novos cadastros pausados.');
+  } catch (err) {
+    $('modAllowRegToggle').checked = !nextVal;
+    showToast(err.message, 'error');
+  }
+});
+
 /* ==================== Bootstrap ==================== */
 
 async function loadAdminStudio() {
   const data = await api('/api/admin/data');
+  state.user = data.user;
   state.profile = data.profile;
   state.links = data.links;
   state.socials = data.socials;
+
+  if (state.user?.username) {
+    $('studioUserPill').textContent = `@${state.user.username}`;
+    $('viewMyPageLink').href = `/@${state.user.username}`;
+    $('accountUsername').value = `/@${state.user.username}`;
+    $('accountEmail').value = state.user.email || '';
+  }
+
+  const isOwner = state.user?.role === 'owner';
+  $('moderationTabBtn').classList.toggle('hidden', !isOwner);
+  if (!isOwner && $('tab-moderation').classList.contains('active')) {
+    document.querySelector('.tab-btn[data-tab="profile"]')?.click();
+  }
 
   $('authScreen').classList.add('hidden');
   $('studioShell').classList.remove('hidden');
@@ -1024,22 +1331,52 @@ async function loadAdminStudio() {
   renderAdminSocials();
   setPreviewTheme(state.profile.default_theme || 'dark');
   renderLivePreview();
+
+  if (isOwner) {
+    loadModerationOverview();
+  }
 }
 
 async function init() {
   populateIconSelect($('newLinkIcon'));
   initSocialSelect();
 
+  const params = new URLSearchParams(window.location.search);
+  const resetToken = params.get('reset');
+  if (resetToken) {
+    state.resetToken = resetToken;
+    showAuthScreen('reset');
+    try {
+      const check = await api(`/api/auth/reset-password/validate?token=${encodeURIComponent(resetToken)}`);
+      $('authSubtitle').textContent = `Defina uma nova senha para @${check.username} (${check.email}).`;
+    } catch (err) {
+      showAuthError(err.message);
+      $('resetSubmitBtn').disabled = true;
+    }
+    return;
+  }
+
   try {
     const status = await api('/api/auth/status');
+    state.allowRegistration = status.allowRegistration !== false;
     if (status.authenticated) {
       await loadAdminStudio();
-    } else {
-      showAuthScreen(status.configured);
+      return;
     }
   } catch (err) {
     showToast(err.message, 'error');
-    showAuthScreen(false);
+  }
+
+  const initialMode =
+    params.get('mode') === 'register' || window.location.pathname === '/cadastro'
+      ? 'register'
+      : 'login';
+  showAuthScreen(initialMode);
+
+  const prefillUser = params.get('username');
+  if (initialMode === 'register' && prefillUser) {
+    $('regUsername').value = prefillUser.replace(/^@+/, '').toLowerCase();
+    $('regUsername').dispatchEvent(new Event('input'));
   }
 }
 

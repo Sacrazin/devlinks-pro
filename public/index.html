@@ -3,69 +3,196 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <!-- OG_META_START -->
-  <title>DevLinks</title>
-  <meta name="description" content="Agregador de links e redes sociais." />
+  <title>DevLinks Pro — Todos os seus links em um só lugar</title>
+  <meta name="description" content="Crie sua página personalizada de links e plataformas com modo claro/escuro, painel ao vivo e embed bonito no Discord." />
   <meta name="theme-color" content="#8b5cf6" />
   <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="DevLinks" />
-  <meta property="og:title" content="DevLinks" />
-  <meta property="og:description" content="Agregador de links e redes sociais." />
+  <meta property="og:site_name" content="DevLinks Pro" />
+  <meta property="og:title" content="DevLinks Pro — Todos os seus links em um só lugar" />
+  <meta property="og:description" content="Crie sua página personalizada /@seuusuario com painel ao vivo, drag-and-drop e embed automático no Discord." />
   <meta name="twitter:card" content="summary" />
-  <!-- OG_META_END -->
   <link rel="stylesheet" href="/css/shared.css" />
   <link rel="stylesheet" href="/css/public.css" />
+  <link rel="stylesheet" href="/css/home.css" />
 </head>
 <body>
-  <a href="/admin" class="admin-fab" title="Abrir painel administrativo">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <line x1="4" y1="21" x2="4" y2="14"></line>
-      <line x1="4" y1="10" x2="4" y2="3"></line>
-      <line x1="12" y1="21" x2="12" y2="12"></line>
-      <line x1="12" y1="8" x2="12" y2="3"></line>
-      <line x1="20" y1="21" x2="20" y2="16"></line>
-      <line x1="20" y1="12" x2="20" y2="3"></line>
-      <line x1="1" y1="14" x2="7" y2="14"></line>
-      <line x1="9" y1="8" x2="15" y2="8"></line>
-      <line x1="17" y1="16" x2="23" y2="16"></line>
-    </svg>
-    <span>Editar</span>
-  </a>
+  <header class="home-header">
+    <div class="home-header__inner">
+      <a href="/" class="home-brand">
+        <span class="brand-dot"></span>
+        <span>DevLinks Pro</span>
+      </a>
 
-  <main class="page-shell" id="app" aria-live="polite">
-    <section class="profile-card">
-      <div class="avatar-ring" id="avatarContainer">
-        <div class="skeleton skeleton--circle"></div>
-      </div>
-
-      <h1 class="profile-name" id="displayName"></h1>
-      <p class="profile-handle" id="handle">@...</p>
-      <p class="profile-bio" id="bio"></p>
-
-      <div class="switch-wrapper">
+      <div class="home-header__actions">
         <button
           type="button"
           class="theme-switch"
-          id="themeToggle"
+          id="homeThemeToggle"
           aria-label="Alternar modo claro e escuro"
           aria-pressed="false"
         >
-          <span class="theme-switch__knob" id="themeKnob"></span>
+          <span class="theme-switch__knob" id="homeThemeKnob"></span>
         </button>
+
+        <div class="home-auth-actions" id="homeLoggedOutActions">
+          <a href="/admin" class="home-btn home-btn--ghost">Entrar</a>
+          <a href="/admin?mode=register" class="home-btn home-btn--primary">Criar conta</a>
+        </div>
+
+        <div class="account-menu account-menu--inline hidden" id="accountMenu">
+          <button
+            type="button"
+            class="admin-fab admin-fab--account"
+            id="accountMenuBtn"
+            aria-haspopup="menu"
+            aria-expanded="false"
+            aria-controls="accountDropdown"
+          >
+            <span class="account-mini-avatar" id="accountMiniAvatar"></span>
+            <span class="account-menu__handle" id="accountMenuHandle">@usuario</span>
+            <svg class="account-menu__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </button>
+
+          <div class="account-dropdown hidden" id="accountDropdown" role="menu">
+            <div class="account-dropdown__head">
+              <span class="account-dropdown__meta">Conectado como</span>
+              <strong class="account-dropdown__user" id="accountDropdownUser">@usuario</strong>
+            </div>
+
+            <a href="/admin" class="account-dropdown__item" role="menuitem">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="4" y1="21" x2="4" y2="14"></line>
+                <line x1="4" y1="10" x2="4" y2="3"></line>
+                <line x1="12" y1="21" x2="12" y2="12"></line>
+                <line x1="12" y1="8" x2="12" y2="3"></line>
+                <line x1="20" y1="21" x2="20" y2="16"></line>
+                <line x1="20" y1="12" x2="20" y2="3"></line>
+                <line x1="1" y1="14" x2="7" y2="14"></line>
+                <line x1="9" y1="8" x2="15" y2="8"></line>
+                <line x1="17" y1="16" x2="23" y2="16"></line>
+              </svg>
+              <span>Editar meu painel</span>
+            </a>
+
+            <a href="/" class="account-dropdown__item" role="menuitem" id="accountMyPageLink">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                <circle cx="12" cy="7" r="4"></circle>
+              </svg>
+              <span>Minha página</span>
+            </a>
+
+            <div class="account-dropdown__divider"></div>
+
+            <button type="button" class="account-dropdown__item account-dropdown__item--danger" role="menuitem" id="publicLogoutBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                <polyline points="16 17 21 12 16 7"></polyline>
+                <line x1="21" y1="12" x2="9" y2="12"></line>
+              </svg>
+              <span>Sair da conta</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="home-main">
+    <section class="hero">
+      <div class="hero__copy">
+        <div class="hero__badge">
+          <span class="brand-dot brand-dot--sm"></span>
+          <span>Agregador de links moderno • Gratuito</span>
+        </div>
+
+        <h1 class="hero__title">
+          Todos os seus links e plataformas em <span>um único endereço.</span>
+        </h1>
+
+        <p class="hero__subtitle">
+          Crie sua página personalizada com foto, links destacados, Discord, Steam, Roblox, GitHub e muito mais — com edição ao vivo e embed automático para sua bio.
+        </p>
+
+        <form class="claim-form" id="claimForm">
+          <div class="claim-input-wrap">
+            <span class="claim-prefix" id="claimOriginPrefix">/@</span>
+            <input
+              type="text"
+              id="claimUsernameInput"
+              maxlength="24"
+              placeholder="seuusuario"
+              aria-label="Escolha seu nome de usuário"
+            />
+          </div>
+          <button type="submit" class="home-btn home-btn--primary home-btn--lg">
+            Garantir meu @
+          </button>
+        </form>
+
+        <div class="hero__meta">
+          <span>Quer ver uma página real?</span>
+          <a href="/@sacrazin" class="hero__example-link" id="featuredExampleLink">
+            Ver exemplo (@sacrazin) ↗
+          </a>
+        </div>
+      </div>
+
+      <div class="hero__visual" aria-hidden="true">
+        <div class="mock-phone">
+          <div class="mock-phone__notch"></div>
+          <div class="mock-avatar">DL</div>
+          <div class="mock-name">Seu Nome</div>
+          <div class="mock-handle">@seuusuario</div>
+          <div class="mock-bio">Projetos, redes e jogos em um só link.</div>
+
+          <div class="mock-links">
+            <div class="mock-link">
+              <span>Portfólio &amp; Projetos</span>
+              <span>↗</span>
+            </div>
+            <div class="mock-link">
+              <span>Meu servidor no Discord</span>
+              <span>↗</span>
+            </div>
+            <div class="mock-link">
+              <span>Playlist Favorita</span>
+              <span>↗</span>
+            </div>
+          </div>
+
+          <div class="mock-socials" id="mockSocialsRow"></div>
+        </div>
       </div>
     </section>
 
-    <ul class="links-list" id="linksList">
-      <li class="skeleton skeleton--link"></li>
-      <li class="skeleton skeleton--link"></li>
-      <li class="skeleton skeleton--link"></li>
-    </ul>
+    <section class="features" aria-label="Recursos">
+      <article class="feature-card">
+        <div class="feature-card__icon">⚡</div>
+        <h2>Painel ao vivo com Drag &amp; Drop</h2>
+        <p>Adicione links, suba sua foto e arraste cards para reordenar tudo pelo PC ou celular, vendo o resultado na hora.</p>
+      </article>
 
-    <nav class="socials-row" id="socialsRow" aria-label="Plataformas"></nav>
+      <article class="feature-card">
+        <div class="feature-card__icon">💬</div>
+        <h2>Embed automático no Discord</h2>
+        <p>Meta tags Open Graph geradas dinamicamente com sua foto, nome e bio — mudou no painel, o card acompanha.</p>
+      </article>
 
-    <footer class="page-footer" id="footerText"></footer>
+      <article class="feature-card">
+        <div class="feature-card__icon">🌗</div>
+        <h2>Modo Claro &amp; Escuro</h2>
+        <p>Visual glassmorphism limpo, rápido e responsivo, com tema padrão configurável e alternância suave para visitantes.</p>
+      </article>
+    </section>
   </main>
 
-  <script type="module" src="/js/public.js"></script>
+  <footer class="home-footer">
+    <p>DevLinks Pro • Feito para reunir tudo o que importa em um só link.</p>
+  </footer>
+
+  <script type="module" src="/js/home.js"></script>
 </body>
 </html>

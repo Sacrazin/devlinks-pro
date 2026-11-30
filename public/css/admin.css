@@ -93,6 +93,230 @@
   border: 1px solid rgba(244, 63, 94, 0.35);
   border-radius: 10px;
   padding: 10px 12px;
+  margin-bottom: 14px;
+}
+
+.form-success {
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  border-radius: 10px;
+  padding: 12px;
+  margin-bottom: 14px;
+}
+
+.dev-preview-box {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(110, 231, 183, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dev-preview-box a {
+  color: #c4b5fd;
+  font-weight: 600;
+  text-decoration: underline;
+  word-break: break-all;
+}
+
+.auth-switcher {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--stroke-subtle);
+  margin-bottom: 18px;
+}
+
+.auth-switcher__btn {
+  padding: 9px 12px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  font-weight: 600;
+  transition: background 0.18s, color 0.18s;
+}
+
+.auth-switcher__btn.active {
+  background: var(--accent-soft);
+  color: var(--text-primary);
+  box-shadow: inset 0 0 0 1px rgba(168, 85, 247, 0.4);
+}
+
+.input-prefix-wrap {
+  display: flex;
+  align-items: center;
+  border-radius: 10px;
+  border: 1px solid var(--stroke-subtle);
+  background: rgba(255, 255, 255, 0.04);
+  overflow: hidden;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.input-prefix-wrap:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.input-prefix {
+  padding: 0 10px 0 12px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  user-select: none;
+}
+
+.input-prefix-wrap input {
+  border: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  padding-left: 0 !important;
+}
+
+.field-hint {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.text-link-btn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-size: 0.82rem;
+  color: #c4b5fd;
+  cursor: pointer;
+  transition: opacity 0.18s;
+}
+
+.text-link-btn:hover {
+  opacity: 0.85;
+  text-decoration: underline;
+}
+
+.text-link-btn--center {
+  align-self: center;
+  margin-top: 4px;
+}
+
+.studio-user-pill {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #c4b5fd;
+  background: var(--accent-soft);
+  border: 1px solid rgba(168, 85, 247, 0.35);
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+
+/* ==================== Owner Moderation ==================== */
+.tab-btn--owner {
+  border-color: rgba(168, 85, 247, 0.35);
+}
+
+.mod-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.mod-stat-card {
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: var(--surface-elevated);
+  border: 1px solid var(--stroke-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mod-stat-card__label {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.mod-stat-card__value {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.mod-setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.mod-setting-title {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.mod-setting-desc {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.mod-user-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  overflow: hidden;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #6d28d9, #a855f7 55%, #ec4899);
+  color: #ffffff;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.mod-user-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.mod-role-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: var(--accent-soft);
+  color: #c4b5fd;
+  border: 1px solid rgba(168, 85, 247, 0.35);
+  vertical-align: middle;
+}
+
+.mod-user-meta {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+@media (max-width: 600px) {
+  .mod-stats-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .auth-back-link {

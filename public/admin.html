@@ -10,44 +10,144 @@
 </head>
 
 <body>
-  <!-- Auth Screen (Setup or Login) -->
+  <!-- Auth Screen (Login / Register / Forgot / Reset) -->
   <section class="auth-screen hidden" id="authScreen">
     <div class="auth-card">
       <div class="auth-brand">
         <span class="brand-dot"></span>
         <span>DevLinks Studio</span>
       </div>
-      <h1 class="auth-title" id="authTitle">Entrar no Painel</h1>
+
+      <!-- Mode Switcher (Login / Register) -->
+      <div class="auth-switcher" id="authSwitcher" role="tablist">
+        <button type="button" class="auth-switcher__btn active" data-auth-mode="login">Entrar</button>
+        <button type="button" class="auth-switcher__btn" data-auth-mode="register">Criar conta</button>
+      </div>
+
+      <h1 class="auth-title" id="authTitle">Entrar na sua conta</h1>
       <p class="auth-subtitle" id="authSubtitle">
-        Digite sua senha de administrador para editar seus links e perfil.
+        Acesse seu painel para editar perfil, links e plataformas.
       </p>
 
-      <form id="authForm" class="auth-form">
+      <p class="form-error hidden" id="authError"></p>
+      <div class="form-success hidden" id="authSuccess"></div>
+
+      <!-- 1. LOGIN FORM -->
+      <form id="loginForm" class="auth-form">
         <div class="field">
-          <label for="authPassword" id="authPasswordLabel">Senha</label>
+          <label for="loginIdentifier">E-mail ou @usuário</label>
+          <input type="text" id="loginIdentifier" required autocomplete="username"
+            placeholder="seu@email.com ou @sacrazin" />
+        </div>
+
+        <div class="field">
+          <div class="field-label-row">
+            <label for="loginPassword">Senha</label>
+            <button type="button" class="text-link-btn" id="openForgotBtn">Esqueci minha senha</button>
+          </div>
           <div class="password-wrap">
-            <input type="password" id="authPassword" required minlength="4" autocomplete="current-password"
+            <input type="password" id="loginPassword" required minlength="6" autocomplete="current-password"
               placeholder="Digite sua senha" />
-            <button type="button" class="icon-btn-inline" id="toggleAuthPwd" title="Mostrar/ocultar senha">
+            <button type="button" class="icon-btn-inline" data-toggle-pwd="loginPassword" title="Mostrar/ocultar senha">
               👁
             </button>
           </div>
         </div>
 
-        <div class="field hidden" id="authConfirmWrap">
-          <label for="authPasswordConfirm">Confirmar senha</label>
-          <input type="password" id="authPasswordConfirm" minlength="4" autocomplete="new-password"
-            placeholder="Repita a senha" />
-        </div>
-
-        <p class="form-error hidden" id="authError"></p>
-
-        <button type="submit" class="btn btn--primary btn--full" id="authSubmitBtn">
+        <button type="submit" class="btn btn--primary btn--full" id="loginSubmitBtn">
           Entrar
         </button>
       </form>
 
-      <a href="/" class="auth-back-link">← Voltar para a página pública</a>
+      <!-- 2. REGISTER FORM -->
+      <form id="registerForm" class="auth-form hidden">
+        <div class="field">
+          <label for="regUsername">Seu @usuário (link da sua página)</label>
+          <div class="input-prefix-wrap">
+            <span class="input-prefix">/@</span>
+            <input type="text" id="regUsername" required minlength="3" maxlength="24" autocomplete="username"
+              placeholder="seunome" />
+          </div>
+          <span class="field-hint" id="regUrlPreview">Sua página ficará em /@seunome</span>
+        </div>
+
+        <div class="field">
+          <label for="regDisplayName">Nome de exibição (opcional)</label>
+          <input type="text" id="regDisplayName" maxlength="80" autocomplete="name" placeholder="Ex: Mateus" />
+        </div>
+
+        <div class="field">
+          <label for="regEmail">E-mail (usado para recuperação de senha)</label>
+          <input type="email" id="regEmail" required autocomplete="email" placeholder="voce@exemplo.com" />
+        </div>
+
+        <div class="field">
+          <label for="regPassword">Senha (mín. 6 caracteres)</label>
+          <div class="password-wrap">
+            <input type="password" id="regPassword" required minlength="6" autocomplete="new-password"
+              placeholder="Crie uma senha forte" />
+            <button type="button" class="icon-btn-inline" data-toggle-pwd="regPassword" title="Mostrar/ocultar senha">
+              👁
+            </button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="regPasswordConfirm">Confirmar senha</label>
+          <input type="password" id="regPasswordConfirm" required minlength="6" autocomplete="new-password"
+            placeholder="Repita sua senha" />
+        </div>
+
+        <button type="submit" class="btn btn--primary btn--full" id="registerSubmitBtn">
+          Criar minha conta
+        </button>
+      </form>
+
+      <!-- 3. FORGOT PASSWORD FORM -->
+      <form id="forgotForm" class="auth-form hidden">
+        <div class="field">
+          <label for="forgotEmail">E-mail da conta</label>
+          <input type="email" id="forgotEmail" required autocomplete="email" placeholder="voce@exemplo.com" />
+        </div>
+
+        <button type="submit" class="btn btn--primary btn--full" id="forgotSubmitBtn">
+          Enviar link de recuperação
+        </button>
+
+        <button type="button" class="text-link-btn text-link-btn--center" id="backToLoginFromForgot">
+          ← Voltar para o login
+        </button>
+      </form>
+
+      <!-- 4. RESET PASSWORD FORM -->
+      <form id="resetForm" class="auth-form hidden">
+        <div class="field">
+          <label for="resetNewPassword">Nova senha (mín. 6 caracteres)</label>
+          <div class="password-wrap">
+            <input type="password" id="resetNewPassword" required minlength="6" autocomplete="new-password"
+              placeholder="Digite a nova senha" />
+            <button type="button" class="icon-btn-inline" data-toggle-pwd="resetNewPassword" title="Mostrar/ocultar senha">
+              👁
+            </button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="resetConfirmPassword">Confirmar nova senha</label>
+          <input type="password" id="resetConfirmPassword" required minlength="6" autocomplete="new-password"
+            placeholder="Repita a nova senha" />
+        </div>
+
+        <button type="submit" class="btn btn--primary btn--full" id="resetSubmitBtn">
+          Salvar nova senha
+        </button>
+
+        <button type="button" class="text-link-btn text-link-btn--center" id="backToLoginFromReset">
+          ← Ir para o login
+        </button>
+      </form>
+
+      <a href="/" class="auth-back-link">← Voltar para a página inicial</a>
     </div>
   </section>
 
@@ -58,11 +158,15 @@
         <div class="studio-brand">
           <span class="brand-dot"></span>
           <span class="studio-brand__name">DevLinks Studio</span>
+          <span class="studio-user-pill" id="studioUserPill">@usuario</span>
         </div>
 
         <div class="studio-header__actions">
-          <a href="/" target="_blank" rel="noopener" class="btn btn--ghost btn--sm">
-            Ver página ↗
+          <button type="button" class="btn btn--ghost btn--sm" id="copyMyLinkBtn" title="Copiar link da sua página">
+            Copiar link
+          </button>
+          <a href="/" target="_blank" rel="noopener" class="btn btn--ghost btn--sm" id="viewMyPageLink">
+            Ver minha página ↗
           </a>
           <button type="button" class="btn btn--ghost btn--sm" id="logoutBtn">
             Sair
@@ -86,6 +190,9 @@
           </button>
           <button type="button" class="tab-btn" data-tab="security" role="tab" aria-selected="false">
             Segurança
+          </button>
+          <button type="button" class="tab-btn tab-btn--owner hidden" id="moderationTabBtn" data-tab="moderation" role="tab" aria-selected="false">
+            Moderação <span class="tab-badge" id="usersCountBadge">0</span>
           </button>
         </nav>
 
@@ -275,9 +382,32 @@
 
         <!-- TAB 4: SECURITY & BACKUP -->
         <div class="tab-panel" id="tab-security">
+          <form class="panel-card" id="accountEmailForm">
+            <div class="panel-card__head">
+              <h2>Dados da Conta</h2>
+              <p>Seu e-mail é usado para login e recuperação de senha.</p>
+            </div>
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="accountUsername">Seu @usuário (URL pública)</label>
+                <input type="text" id="accountUsername" disabled />
+              </div>
+
+              <div class="field">
+                <label for="accountEmail">E-mail da conta</label>
+                <input type="email" id="accountEmail" required autocomplete="email" />
+              </div>
+            </div>
+
+            <div class="panel-card__footer">
+              <button type="submit" class="btn btn--primary">Salvar E-mail</button>
+            </div>
+          </form>
+
           <form class="panel-card" id="changePasswordForm">
             <div class="panel-card__head">
-              <h2>Alterar Senha de Administrador</h2>
+              <h2>Alterar Senha</h2>
               <p>Outras sessões abertas serão desconectadas automaticamente por segurança.</p>
             </div>
 
@@ -288,13 +418,13 @@
 
             <div class="form-grid">
               <div class="field">
-                <label for="newPassword">Nova senha</label>
-                <input type="password" id="newPassword" required minlength="4" autocomplete="new-password" />
+                <label for="newPassword">Nova senha (mín. 6 caracteres)</label>
+                <input type="password" id="newPassword" required minlength="6" autocomplete="new-password" />
               </div>
 
               <div class="field">
                 <label for="confirmNewPassword">Confirmar nova senha</label>
-                <input type="password" id="confirmNewPassword" required minlength="4" autocomplete="new-password" />
+                <input type="password" id="confirmNewPassword" required minlength="6" autocomplete="new-password" />
               </div>
             </div>
 
@@ -318,6 +448,50 @@
                 <input type="file" id="importBackupInput" accept="application/json,.json" hidden />
               </label>
             </div>
+          </div>
+        </div>
+
+        <!-- TAB 5: OWNER MODERATION (visible only for role === 'owner') -->
+        <div class="tab-panel" id="tab-moderation">
+          <div class="mod-stats-grid">
+            <div class="mod-stat-card">
+              <span class="mod-stat-card__label">Contas criadas</span>
+              <strong class="mod-stat-card__value" id="modStatUsers">0</strong>
+            </div>
+            <div class="mod-stat-card">
+              <span class="mod-stat-card__label">Links publicados</span>
+              <strong class="mod-stat-card__value" id="modStatLinks">0</strong>
+            </div>
+            <div class="mod-stat-card">
+              <span class="mod-stat-card__label">Plataformas</span>
+              <strong class="mod-stat-card__value" id="modStatSocials">0</strong>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="mod-setting-row">
+              <div>
+                <h2 class="mod-setting-title">Permitir novos cadastros públicos</h2>
+                <p class="mod-setting-desc">Desative para pausar a criação de novas contas imediatamente (contas existentes continuam funcionando).</p>
+              </div>
+              <label class="mini-switch" title="Permitir novos cadastros">
+                <input type="checkbox" id="modAllowRegToggle" checked />
+                <span class="mini-switch__slider"></span>
+              </label>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-card__head">
+              <h2>Contas Cadastradas</h2>
+              <p>Inspecione páginas públicas ou remova contas indevidas. Ao excluir, perfil, links, plataformas e sessões da conta são apagados juntos.</p>
+            </div>
+
+            <div class="field" style="margin-bottom: 14px;">
+              <input type="search" id="modSearchInput" placeholder="Buscar por @usuário, nome ou e-mail..." />
+            </div>
+
+            <div class="items-list" id="modUsersList"></div>
           </div>
         </div>
       </section>

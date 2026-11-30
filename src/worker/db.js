@@ -1,8 +1,17 @@
 import { ALLOWED_SOCIAL_PLATFORMS, sanitizeUrl } from '../shared/validation.js';
 
 const SCHEMA_STATEMENTS = [
-  `CREATE TABLE IF NOT EXISTS profile (
-    id INTEGER PRIMARY KEY CHECK (id = 1),
+  `CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    password_hash TEXT NOT NULL,
+    password_salt TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'user',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`,
+  `CREATE TABLE IF NOT EXISTS profiles (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
     display_name TEXT NOT NULL DEFAULT '',
     handle TEXT NOT NULL DEFAULT '@usuario',
     bio TEXT NOT NULL DEFAULT '',
@@ -13,6 +22,7 @@ const SCHEMA_STATEMENTS = [
   )`,
   `CREATE TABLE IF NOT EXISTS links (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     title TEXT NOT NULL,
     url TEXT NOT NULL,
     subtitle TEXT NOT NULL DEFAULT '',
@@ -23,21 +33,24 @@ const SCHEMA_STATEMENTS = [
   )`,
   `CREATE TABLE IF NOT EXISTS socials (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     platform TEXT NOT NULL,
     url TEXT NOT NULL,
     label TEXT NOT NULL DEFAULT '',
     is_active INTEGER NOT NULL DEFAULT 1,
     position INTEGER NOT NULL DEFAULT 0
   )`,
-  `CREATE TABLE IF NOT EXISTS auth_config (
-    id INTEGER PRIMARY KEY CHECK (id = 1),
-    password_hash TEXT NOT NULL,
-    password_salt TEXT NOT NULL,
-    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-  )`,
   `CREATE TABLE IF NOT EXISTS sessions (
     token TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     expires_at INTEGER NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS password_resets (
+    token_hash TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expires_at INTEGER NOT NULL,
+    used INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
   )`,
   `CREATE TABLE IF NOT EXISTS uploads (
     filename TEXT PRIMARY KEY,
@@ -51,92 +64,147 @@ const SCHEMA_STATEMENTS = [
     count INTEGER NOT NULL DEFAULT 0,
     reset_at INTEGER NOT NULL
   )`,
+  `CREATE TABLE IF NOT EXISTS app_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_links_user ON links(user_id, position, id)`,
+  `CREATE INDEX IF NOT EXISTS idx_socials_user ON socials(user_id, position, id)`,
+  `CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_resets_user ON password_resets(user_id)`,
 ];
 
 export async function ensureDbReady(db) {
   try {
-    const existing = await db.prepare('SELECT id FROM profile WHERE id = 1').first();
-    if (existing) return;
+    await db.prepare('SELECT id FROM users LIMIT 1').first();
+    await db.prepare('SELECT key FROM app_settings LIMIT 1').first();
+    return;
   } catch {
     // Tables not created yet — initialize below.
   }
 
   await db.batch(SCHEMA_STATEMENTS.map((sql) => db.prepare(sql)));
-
-  const existingProfile = await db.prepare('SELECT id FROM profile WHERE id = 1').first();
-  if (existingProfile) return;
-
-  const seedStmts = [
-    db
-      .prepare(
-        `INSERT OR IGNORE INTO profile (id, display_name, handle, bio, avatar_url, default_theme, footer_text)
-         VALUES (1, ?, ?, ?, ?, ?, ?)`
-      )
-      .bind(
-        'Sacrazin',
-        '@sacrazin',
-        'Bem-vindo ao meu cantinho de links, projetos e aleatoriedades.',
-        '',
-        'dark',
-        'Feito com ♥ por @sacrazin'
-      ),
-  ];
-
-  const starterLinks = [
-    ['Meu Portfólio / GitHub', 'https://github.com/sacrazin', 'Projetos e experimentos de desenvolvimento web', 'code', 0],
-    ['Melhor jogo já feito', 'https://store.steampowered.com/', 'Você pode editar este link pelo painel /admin', 'gamepad', 1],
-    ['Playlist favorita', 'https://www.youtube.com/', 'Músicas e remixes para programar', 'music', 2],
-    ["It's all good, man", 'https://sacrazin.github.io/DevLinks/', 'Versão clássica do projeto DevLinks', 'sparkles', 3],
-  ];
-
-  for (const [title, url, subtitle, icon, pos] of starterLinks) {
-    seedStmts.push(
-      db
-        .prepare(
-          `INSERT INTO links (title, url, subtitle, icon, is_active, position)
-           VALUES (?, ?, ?, ?, 1, ?)`
-        )
-        .bind(title, url, subtitle, icon, pos)
-    );
-  }
-
-  const starterSocials = [
-    ['discord', 'https://discord.com/', 'Discord', 0],
-    ['instagram', 'https://instagram.com/', 'Instagram', 1],
-    ['youtube', 'https://youtube.com/', 'YouTube', 2],
-    ['github', 'https://github.com/sacrazin', 'GitHub', 3],
-    ['steam', 'https://store.steampowered.com/', 'Steam', 4],
-  ];
-
-  for (const [platform, url, label, pos] of starterSocials) {
-    seedStmts.push(
-      db
-        .prepare(
-          `INSERT INTO socials (platform, url, label, is_active, position)
-           VALUES (?, ?, ?, 1, ?)`
-        )
-        .bind(platform, url, label, pos)
-    );
-  }
-
-  await db.batch(seedStmts);
 }
 
-export async function getProfile(db) {
+/* ==================== Users ==================== */
+
+export async function getPrimaryUser(db) {
+  const owner = await db
+    .prepare("SELECT id, username, email, role, created_at FROM users WHERE role = 'owner' ORDER BY id ASC LIMIT 1")
+    .first();
+  if (owner) return owner;
+  return (
+    (await db
+      .prepare('SELECT id, username, email, role, created_at FROM users ORDER BY id ASC LIMIT 1')
+      .first()) || null
+  );
+}
+
+export async function getUserById(db, userId) {
+  return (
+    (await db
+      .prepare('SELECT id, username, email, role, created_at FROM users WHERE id = ?')
+      .bind(userId)
+      .first()) || null
+  );
+}
+
+export async function getUserByUsername(db, username) {
+  const clean = String(username ?? '').trim().replace(/^@+/, '').toLowerCase();
+  if (!clean) return null;
+  return (
+    (await db
+      .prepare('SELECT id, username, email, role, created_at FROM users WHERE username = ?')
+      .bind(clean)
+      .first()) || null
+  );
+}
+
+export async function getUserByEmail(db, email) {
+  const clean = String(email ?? '').trim().toLowerCase();
+  if (!clean) return null;
+  return (
+    (await db
+      .prepare('SELECT id, username, email, role, created_at FROM users WHERE email = ?')
+      .bind(clean)
+      .first()) || null
+  );
+}
+
+export async function getUserWithCredentialsByIdentifier(db, identifier) {
+  const raw = String(identifier ?? '').trim().toLowerCase();
+  if (!raw) return null;
+  if (raw.includes('@') && !raw.startsWith('@')) {
+    return (await db.prepare('SELECT * FROM users WHERE email = ?').bind(raw).first()) || null;
+  }
+  const cleanUser = raw.replace(/^@+/, '');
+  return (await db.prepare('SELECT * FROM users WHERE username = ?').bind(cleanUser).first()) || null;
+}
+
+export async function createUserAccount(db, { username, email, passwordHash, passwordSalt, displayName = '' }) {
+  const countRow = await db.prepare('SELECT COUNT(*) AS c FROM users').first();
+  const role = (countRow?.c ?? 0) === 0 ? 'owner' : 'user';
+  const cleanDisplay = String(displayName ?? '').trim().slice(0, 80) || username;
+
+  const insertRes = await db
+    .prepare(
+      `INSERT INTO users (username, email, password_hash, password_salt, role)
+       VALUES (?, ?, ?, ?, ?)`
+    )
+    .bind(username, email, passwordHash, passwordSalt, role)
+    .run();
+
+  const userId = insertRes.meta?.last_row_id;
+
+  await db
+    .prepare(
+      `INSERT INTO profiles (user_id, display_name, handle, bio, avatar_url, default_theme, footer_text)
+       VALUES (?, ?, ?, ?, '', 'dark', ?)`
+    )
+    .bind(
+      userId,
+      cleanDisplay,
+      `@${username}`,
+      'Bem-vindo à minha página de links!',
+      `Feito com ♥ por @${username}`
+    )
+    .run();
+
+  return getUserById(db, userId);
+}
+
+export async function updateUserEmail(db, userId, email) {
+  const existing = await db
+    .prepare('SELECT id FROM users WHERE email = ? AND id != ?')
+    .bind(email, userId)
+    .first();
+  if (existing) {
+    throw new Error('Este e-mail já está em uso por outra conta.');
+  }
+  await db.prepare('UPDATE users SET email = ? WHERE id = ?').bind(email, userId).run();
+  return getUserById(db, userId);
+}
+
+/* ==================== Profiles ==================== */
+
+export async function getProfile(db, userId) {
   return db
     .prepare(
       `SELECT display_name, handle, bio, avatar_url, default_theme, footer_text, updated_at
-       FROM profile WHERE id = 1`
+       FROM profiles WHERE user_id = ?`
     )
+    .bind(userId)
     .first();
 }
 
-export async function updateProfile(db, { display_name, handle, bio, avatar_url, default_theme, footer_text }) {
-  const current = await getProfile(db);
+export async function updateProfile(db, userId, { display_name, handle, bio, avatar_url, default_theme, footer_text }) {
+  const current = await getProfile(db, userId);
+  if (!current) throw new Error('Perfil não encontrado.');
+
   const nextDisplayName =
     display_name !== undefined ? String(display_name).trim().slice(0, 80) : current.display_name;
   const rawHandle = handle !== undefined ? String(handle).trim().slice(0, 50) : current.handle;
-  const nextHandle = rawHandle || '@usuario';
+  const nextHandle = rawHandle || current.handle;
   const nextBio = bio !== undefined ? String(bio).trim().slice(0, 260) : current.bio;
   const nextTheme =
     default_theme === 'light' ? 'light' : default_theme === 'dark' ? 'dark' : current.default_theme;
@@ -159,29 +227,40 @@ export async function updateProfile(db, { display_name, handle, bio, avatar_url,
 
   await db
     .prepare(
-      `UPDATE profile
+      `UPDATE profiles
        SET display_name = ?, handle = ?, bio = ?, avatar_url = ?, default_theme = ?, footer_text = ?, updated_at = datetime('now')
-       WHERE id = 1`
+       WHERE user_id = ?`
     )
-    .bind(nextDisplayName, nextHandle, nextBio, nextAvatar, nextTheme, nextFooter)
+    .bind(nextDisplayName, nextHandle, nextBio, nextAvatar, nextTheme, nextFooter, userId)
     .run();
 
-  return getProfile(db);
+  return getProfile(db, userId);
 }
 
-export async function getLinks(db, { activeOnly = false } = {}) {
+export async function isAvatarReferencedElsewhere(db, avatarUrl, excludeUserId) {
+  if (!avatarUrl) return false;
+  const row = await db
+    .prepare('SELECT user_id FROM profiles WHERE avatar_url = ? AND user_id != ? LIMIT 1')
+    .bind(avatarUrl, excludeUserId)
+    .first();
+  return Boolean(row);
+}
+
+/* ==================== Links ==================== */
+
+export async function getLinks(db, userId, { activeOnly = false } = {}) {
   const sql = activeOnly
     ? `SELECT id, title, url, subtitle, icon, is_active, position
-       FROM links WHERE is_active = 1
+       FROM links WHERE user_id = ? AND is_active = 1
        ORDER BY position ASC, id ASC`
     : `SELECT id, title, url, subtitle, icon, is_active, position
-       FROM links
+       FROM links WHERE user_id = ?
        ORDER BY position ASC, id ASC`;
-  const { results } = await db.prepare(sql).all();
+  const { results } = await db.prepare(sql).bind(userId).all();
   return results ?? [];
 }
 
-export async function createLink(db, { title, url, subtitle = '', icon = '', is_active = 1 }) {
+export async function createLink(db, userId, { title, url, subtitle = '', icon = '', is_active = 1 }) {
   const cleanTitle = String(title ?? '').trim().slice(0, 100);
   if (!cleanTitle) throw new Error('O título do link é obrigatório.');
 
@@ -192,26 +271,32 @@ export async function createLink(db, { title, url, subtitle = '', icon = '', is_
   const cleanIcon = String(icon ?? '').trim().slice(0, 32);
   const activeVal = is_active ? 1 : 0;
 
-  const row = await db.prepare('SELECT COALESCE(MAX(position), -1) AS maxPos FROM links').first();
+  const row = await db
+    .prepare('SELECT COALESCE(MAX(position), -1) AS maxPos FROM links WHERE user_id = ?')
+    .bind(userId)
+    .first();
   const nextPos = (row?.maxPos ?? -1) + 1;
 
   const result = await db
     .prepare(
-      `INSERT INTO links (title, url, subtitle, icon, is_active, position)
-       VALUES (?, ?, ?, ?, ?, ?)`
+      `INSERT INTO links (user_id, title, url, subtitle, icon, is_active, position)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
     )
-    .bind(cleanTitle, cleanUrl, cleanSubtitle, cleanIcon, activeVal, nextPos)
+    .bind(userId, cleanTitle, cleanUrl, cleanSubtitle, cleanIcon, activeVal, nextPos)
     .run();
 
   const insertedId = result.meta?.last_row_id;
   return db
-    .prepare('SELECT id, title, url, subtitle, icon, is_active, position FROM links WHERE id = ?')
-    .bind(insertedId)
+    .prepare('SELECT id, title, url, subtitle, icon, is_active, position FROM links WHERE id = ? AND user_id = ?')
+    .bind(insertedId, userId)
     .first();
 }
 
-export async function updateLink(db, id, fields) {
-  const existing = await db.prepare('SELECT * FROM links WHERE id = ?').bind(id).first();
+export async function updateLink(db, userId, id, fields) {
+  const existing = await db
+    .prepare('SELECT * FROM links WHERE id = ? AND user_id = ?')
+    .bind(id, userId)
+    .first();
   if (!existing) return null;
 
   const cleanTitle =
@@ -236,49 +321,54 @@ export async function updateLink(db, id, fields) {
     .prepare(
       `UPDATE links
        SET title = ?, url = ?, subtitle = ?, icon = ?, is_active = ?
-       WHERE id = ?`
+       WHERE id = ? AND user_id = ?`
     )
-    .bind(cleanTitle, cleanUrl, cleanSubtitle, cleanIcon, activeVal, id)
+    .bind(cleanTitle, cleanUrl, cleanSubtitle, cleanIcon, activeVal, id, userId)
     .run();
 
   return db
-    .prepare('SELECT id, title, url, subtitle, icon, is_active, position FROM links WHERE id = ?')
-    .bind(id)
+    .prepare('SELECT id, title, url, subtitle, icon, is_active, position FROM links WHERE id = ? AND user_id = ?')
+    .bind(id, userId)
     .first();
 }
 
-export async function deleteLink(db, id) {
-  const result = await db.prepare('DELETE FROM links WHERE id = ?').bind(id).run();
+export async function deleteLink(db, userId, id) {
+  const result = await db
+    .prepare('DELETE FROM links WHERE id = ? AND user_id = ?')
+    .bind(id, userId)
+    .run();
   return (result.meta?.changes ?? 0) > 0;
 }
 
-export async function reorderLinks(db, ids) {
+export async function reorderLinks(db, userId, ids) {
   if (!Array.isArray(ids)) throw new Error('Lista de IDs inválida.');
   if (ids.length > 0) {
     const stmts = ids.map((id, index) =>
-      db.prepare('UPDATE links SET position = ? WHERE id = ?').bind(index, Number(id))
+      db.prepare('UPDATE links SET position = ? WHERE id = ? AND user_id = ?').bind(index, Number(id), userId)
     );
     await db.batch(stmts);
   }
-  return getLinks(db);
+  return getLinks(db, userId);
 }
 
-export async function getSocials(db, { activeOnly = false } = {}) {
+/* ==================== Socials / Platforms ==================== */
+
+export async function getSocials(db, userId, { activeOnly = false } = {}) {
   const sql = activeOnly
     ? `SELECT id, platform, url, label, is_active, position
-       FROM socials WHERE is_active = 1
+       FROM socials WHERE user_id = ? AND is_active = 1
        ORDER BY position ASC, id ASC`
     : `SELECT id, platform, url, label, is_active, position
-       FROM socials
+       FROM socials WHERE user_id = ?
        ORDER BY position ASC, id ASC`;
-  const { results } = await db.prepare(sql).all();
+  const { results } = await db.prepare(sql).bind(userId).all();
   return results ?? [];
 }
 
-export async function createSocial(db, { platform, url, label = '', is_active = 1 }) {
+export async function createSocial(db, userId, { platform, url, label = '', is_active = 1 }) {
   const cleanPlatform = String(platform ?? '').trim().toLowerCase();
   if (!ALLOWED_SOCIAL_PLATFORMS.has(cleanPlatform)) {
-    throw new Error('Plataforma social inválida.');
+    throw new Error('Plataforma inválida.');
   }
 
   let rawUrl = String(url ?? '').trim();
@@ -292,26 +382,32 @@ export async function createSocial(db, { platform, url, label = '', is_active = 
   const cleanLabel = String(label ?? '').trim().slice(0, 60);
   const activeVal = is_active ? 1 : 0;
 
-  const row = await db.prepare('SELECT COALESCE(MAX(position), -1) AS maxPos FROM socials').first();
+  const row = await db
+    .prepare('SELECT COALESCE(MAX(position), -1) AS maxPos FROM socials WHERE user_id = ?')
+    .bind(userId)
+    .first();
   const nextPos = (row?.maxPos ?? -1) + 1;
 
   const result = await db
     .prepare(
-      `INSERT INTO socials (platform, url, label, is_active, position)
-       VALUES (?, ?, ?, ?, ?)`
+      `INSERT INTO socials (user_id, platform, url, label, is_active, position)
+       VALUES (?, ?, ?, ?, ?, ?)`
     )
-    .bind(cleanPlatform, cleanUrl, cleanLabel, activeVal, nextPos)
+    .bind(userId, cleanPlatform, cleanUrl, cleanLabel, activeVal, nextPos)
     .run();
 
   const insertedId = result.meta?.last_row_id;
   return db
-    .prepare('SELECT id, platform, url, label, is_active, position FROM socials WHERE id = ?')
-    .bind(insertedId)
+    .prepare('SELECT id, platform, url, label, is_active, position FROM socials WHERE id = ? AND user_id = ?')
+    .bind(insertedId, userId)
     .first();
 }
 
-export async function updateSocial(db, id, fields) {
-  const existing = await db.prepare('SELECT * FROM socials WHERE id = ?').bind(id).first();
+export async function updateSocial(db, userId, id, fields) {
+  const existing = await db
+    .prepare('SELECT * FROM socials WHERE id = ? AND user_id = ?')
+    .bind(id, userId)
+    .first();
   if (!existing) return null;
 
   const cleanPlatform =
@@ -320,7 +416,7 @@ export async function updateSocial(db, id, fields) {
       : existing.platform;
 
   if (!ALLOWED_SOCIAL_PLATFORMS.has(cleanPlatform)) {
-    throw new Error('Plataforma social inválida.');
+    throw new Error('Plataforma inválida.');
   }
 
   let cleanUrl = existing.url;
@@ -343,32 +439,37 @@ export async function updateSocial(db, id, fields) {
     .prepare(
       `UPDATE socials
        SET platform = ?, url = ?, label = ?, is_active = ?
-       WHERE id = ?`
+       WHERE id = ? AND user_id = ?`
     )
-    .bind(cleanPlatform, cleanUrl, cleanLabel, activeVal, id)
+    .bind(cleanPlatform, cleanUrl, cleanLabel, activeVal, id, userId)
     .run();
 
   return db
-    .prepare('SELECT id, platform, url, label, is_active, position FROM socials WHERE id = ?')
-    .bind(id)
+    .prepare('SELECT id, platform, url, label, is_active, position FROM socials WHERE id = ? AND user_id = ?')
+    .bind(id, userId)
     .first();
 }
 
-export async function deleteSocial(db, id) {
-  const result = await db.prepare('DELETE FROM socials WHERE id = ?').bind(id).run();
+export async function deleteSocial(db, userId, id) {
+  const result = await db
+    .prepare('DELETE FROM socials WHERE id = ? AND user_id = ?')
+    .bind(id, userId)
+    .run();
   return (result.meta?.changes ?? 0) > 0;
 }
 
-export async function reorderSocials(db, ids) {
+export async function reorderSocials(db, userId, ids) {
   if (!Array.isArray(ids)) throw new Error('Lista de IDs inválida.');
   if (ids.length > 0) {
     const stmts = ids.map((id, index) =>
-      db.prepare('UPDATE socials SET position = ? WHERE id = ?').bind(index, Number(id))
+      db.prepare('UPDATE socials SET position = ? WHERE id = ? AND user_id = ?').bind(index, Number(id), userId)
     );
     await db.batch(stmts);
   }
-  return getSocials(db);
+  return getSocials(db, userId);
 }
+
+/* ==================== Uploads ==================== */
 
 export async function saveUploadedAvatar(db, { filename, contentType, dataBase64, size }) {
   await db
@@ -387,15 +488,18 @@ export async function getUploadedAvatar(db, filename) {
     .first();
 }
 
-export async function deleteUploadedAvatarIfOwned(db, avatarUrl) {
+export async function deleteUploadedAvatarIfOwned(db, avatarUrl, excludeUserId) {
   if (!avatarUrl || typeof avatarUrl !== 'string') return;
   if (!avatarUrl.startsWith('/uploads/')) return;
+  if (await isAvatarReferencedElsewhere(db, avatarUrl, excludeUserId)) return;
   const filename = avatarUrl.slice('/uploads/'.length);
   if (!/^[a-zA-Z0-9._-]+$/.test(filename)) return;
   await db.prepare('DELETE FROM uploads WHERE filename = ?').bind(filename).run();
 }
 
-export async function importBackupData(db, payload) {
+/* ==================== Backup / Restore ==================== */
+
+export async function importBackupData(db, userId, payload) {
   if (!payload || typeof payload !== 'object') {
     throw new Error('Arquivo de backup inválido.');
   }
@@ -404,16 +508,19 @@ export async function importBackupData(db, payload) {
     throw new Error('Estrutura do backup incompleta (esperado: profile, links, socials).');
   }
 
-  await updateProfile(db, {
+  await updateProfile(db, userId, {
     display_name: profile.display_name ?? '',
-    handle: profile.handle ?? '@usuario',
+    handle: profile.handle ?? undefined,
     bio: profile.bio ?? '',
     avatar_url: profile.avatar_url ?? '',
     default_theme: profile.default_theme === 'light' ? 'light' : 'dark',
     footer_text: profile.footer_text ?? '',
   });
 
-  const stmts = [db.prepare('DELETE FROM links'), db.prepare('DELETE FROM socials')];
+  const stmts = [
+    db.prepare('DELETE FROM links WHERE user_id = ?').bind(userId),
+    db.prepare('DELETE FROM socials WHERE user_id = ?').bind(userId),
+  ];
 
   links.forEach((item, idx) => {
     const cleanTitle = String(item?.title ?? '').trim().slice(0, 100);
@@ -422,10 +529,11 @@ export async function importBackupData(db, payload) {
       stmts.push(
         db
           .prepare(
-            `INSERT INTO links (title, url, subtitle, icon, is_active, position)
-             VALUES (?, ?, ?, ?, ?, ?)`
+            `INSERT INTO links (user_id, title, url, subtitle, icon, is_active, position)
+             VALUES (?, ?, ?, ?, ?, ?, ?)`
           )
           .bind(
+            userId,
             cleanTitle,
             cleanUrl,
             String(item?.subtitle ?? '').trim().slice(0, 140),
@@ -448,10 +556,11 @@ export async function importBackupData(db, payload) {
       stmts.push(
         db
           .prepare(
-            `INSERT INTO socials (platform, url, label, is_active, position)
-             VALUES (?, ?, ?, ?, ?)`
+            `INSERT INTO socials (user_id, platform, url, label, is_active, position)
+             VALUES (?, ?, ?, ?, ?, ?)`
           )
           .bind(
+            userId,
             cleanPlatform,
             cleanUrl,
             String(item?.label ?? '').trim().slice(0, 60),
@@ -465,8 +574,103 @@ export async function importBackupData(db, payload) {
   await db.batch(stmts);
 
   return {
-    profile: await getProfile(db),
-    links: await getLinks(db),
-    socials: await getSocials(db),
+    profile: await getProfile(db, userId),
+    links: await getLinks(db, userId),
+    socials: await getSocials(db, userId),
+  };
+}
+
+/* ==================== App Settings & Owner Moderation ==================== */
+
+export async function isRegistrationEnabled(db) {
+  const row = await db
+    .prepare("SELECT value FROM app_settings WHERE key = 'allow_registration'")
+    .first();
+  if (!row) return true;
+  return row.value !== '0' && row.value !== 'false';
+}
+
+export async function setRegistrationEnabled(db, enabled) {
+  const value = enabled ? '1' : '0';
+  await db
+    .prepare(
+      `INSERT INTO app_settings (key, value) VALUES ('allow_registration', ?)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value`
+    )
+    .bind(value)
+    .run();
+  return isRegistrationEnabled(db);
+}
+
+export async function getModerationStats(db) {
+  const [uRow, lRow, sRow, allowRegistration] = await Promise.all([
+    db.prepare('SELECT COUNT(*) AS c FROM users').first(),
+    db.prepare('SELECT COUNT(*) AS c FROM links').first(),
+    db.prepare('SELECT COUNT(*) AS c FROM socials').first(),
+    isRegistrationEnabled(db),
+  ]);
+  return {
+    totalUsers: uRow?.c ?? 0,
+    totalLinks: lRow?.c ?? 0,
+    totalSocials: sRow?.c ?? 0,
+    allowRegistration,
+  };
+}
+
+export async function listAllUsersForModeration(db) {
+  const { results } = await db
+    .prepare(`
+      SELECT
+        u.id,
+        u.username,
+        u.email,
+        u.role,
+        u.created_at,
+        COALESCE(p.display_name, '') AS display_name,
+        COALESCE(p.avatar_url, '') AS avatar_url,
+        (SELECT COUNT(*) FROM links l WHERE l.user_id = u.id) AS links_count,
+        (SELECT COUNT(*) FROM socials s WHERE s.user_id = u.id) AS socials_count
+      FROM users u
+      LEFT JOIN profiles p ON p.user_id = u.id
+      ORDER BY CASE WHEN u.role = 'owner' THEN 0 ELSE 1 END, u.created_at DESC, u.id DESC
+    `)
+    .all();
+  return results ?? [];
+}
+
+export async function deleteUserAccountById(db, targetUserId, actingOwnerId) {
+  const target = await db
+    .prepare('SELECT id, username, role FROM users WHERE id = ?')
+    .bind(targetUserId)
+    .first();
+  if (!target) return null;
+  if (target.id === actingOwnerId) {
+    throw new Error('Você não pode excluir sua própria conta de moderador.');
+  }
+  if (target.role === 'owner') {
+    throw new Error('Não é possível excluir uma conta com papel owner.');
+  }
+
+  const profile = await getProfile(db, target.id);
+  const avatarUrl = profile?.avatar_url || '';
+
+  // Explicitly clean child tables as well (belt-and-suspenders alongside ON DELETE CASCADE)
+  await db.batch([
+    db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(target.id),
+    db.prepare('DELETE FROM password_resets WHERE user_id = ?').bind(target.id),
+    db.prepare('DELETE FROM links WHERE user_id = ?').bind(target.id),
+    db.prepare('DELETE FROM socials WHERE user_id = ?').bind(target.id),
+    db.prepare('DELETE FROM profiles WHERE user_id = ?').bind(target.id),
+    db.prepare('DELETE FROM users WHERE id = ?').bind(target.id),
+  ]);
+
+  if (avatarUrl) {
+    await deleteUploadedAvatarIfOwned(db, avatarUrl, target.id);
+  }
+
+  return {
+    deleted: true,
+    username: target.username,
+    avatarUrl,
   };
 }
