@@ -637,53 +637,67 @@ async function handleApi(request, env, url) {
   return jsonResponse({ error: 'Endpoint não encontrado.' }, 404);
 }
 
+function withSecurityHeaders(response) {
+  const headers = new Headers(response.headers);
+  if (!headers.has('X-Content-Type-Options')) {
+    headers.set('X-Content-Type-Options', 'nosniff');
+  }
+  if (!headers.has('Referrer-Policy')) {
+    headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  }
+  if (!headers.has('X-Frame-Options')) {
+    headers.set('X-Frame-Options', 'SAMEORIGIN');
+  }
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const pathname = url.pathname;
 
     try {
+      let response;
       if (pathname.startsWith('/api/')) {
         await ensureDbReady(env.DB);
-        return await handleApi(request, env, url);
-      }
-
-      if (pathname.startsWith('/uploads/') && (request.method === 'GET' || request.method === 'HEAD')) {
+        response = await handleApi(request, env, url);
+      } else if (pathname.startsWith('/uploads/') && (request.method === 'GET' || request.method === 'HEAD')) {
         await ensureDbReady(env.DB);
         const filename = pathname.slice('/uploads/'.length);
-        return await serveUploadedFile(env.DB, filename);
-      }
-
-      const profileMatch = pathname.match(/^\/@([^/]+)\/?$/);
-      if (profileMatch && (request.method === 'GET' || request.method === 'HEAD')) {
-        await ensureDbReady(env.DB);
-        let username = profileMatch[1];
-        try {
-          username = decodeURIComponent(username);
-        } catch {
-          // keep raw
+        response = await serveUploadedFile(env.DB, filename);
+      } else {
+        const profileMatch = pathname.match(/^\/@([^/]+)\/?$/);
+        if (profileMatch && (request.method === 'GET' || request.method === 'HEAD')) {
+          await ensureDbReady(env.DB);
+          let username = profileMatch[1];
+          try {
+            username = decodeURIComponent(username);
+          } catch {
+            // keep raw
+          }
+          response = await serveProfilePage(request, env, username);
+        } else if (
+          (pathname === '/admin' ||
+            pathname === '/admin/' ||
+            pathname === '/entrar' ||
+            pathname === '/login' ||
+            pathname === '/cadastro') &&
+          (request.method === 'GET' || request.method === 'HEAD')
+        ) {
+          const adminReq = new Request(new URL('/admin.html', url.origin), { method: 'GET' });
+          response = await env.ASSETS.fetch(adminReq);
+        } else if ((pathname === '/' || pathname === '/index.html') && (request.method === 'GET' || request.method === 'HEAD')) {
+          const homeReq = new Request(new URL('/index.html', url.origin), { method: 'GET' });
+          response = await env.ASSETS.fetch(homeReq);
+        } else {
+          response = await env.ASSETS.fetch(request);
         }
-        return await serveProfilePage(request, env, username);
       }
-
-      if (
-        (pathname === '/admin' ||
-          pathname === '/admin/' ||
-          pathname === '/entrar' ||
-          pathname === '/login' ||
-          pathname === '/cadastro') &&
-        (request.method === 'GET' || request.method === 'HEAD')
-      ) {
-        const adminReq = new Request(new URL('/admin.html', url.origin), { method: 'GET' });
-        return await env.ASSETS.fetch(adminReq);
-      }
-
-      if ((pathname === '/' || pathname === '/index.html') && (request.method === 'GET' || request.method === 'HEAD')) {
-        const homeReq = new Request(new URL('/index.html', url.origin), { method: 'GET' });
-        return await env.ASSETS.fetch(homeReq);
-      }
-
-      return await env.ASSETS.fetch(request);
+      return withSecurityHeaders(response);
     } catch (err) {
       console.error(
         JSON.stringify({
@@ -694,9 +708,9 @@ export default {
         })
       );
       if (pathname.startsWith('/api/')) {
-        return jsonResponse({ error: 'Erro interno no servidor.' }, 500);
+        return withSecurityHeaders(jsonResponse({ error: 'Erro interno no servidor.' }, 500));
       }
-      return new Response('Erro interno no servidor.', { status: 500 });
+      return withSecurityHeaders(new Response('Erro interno no servidor.', { status: 500 }));
     }
   },
 };

@@ -217,9 +217,15 @@ export async function updateProfile(db, userId, { display_name, handle, bio, ava
     if (!trimmed) {
       nextAvatar = '';
     } else {
-      const sanitized = sanitizeUrl(trimmed, { allowMailto: false, allowRelativeUpload: true });
+      const sanitized = sanitizeUrl(trimmed, {
+        allowMailto: false,
+        allowRelativeUpload: true,
+        trustedAvatarOnly: true,
+      });
       if (!sanitized) {
-        throw new Error('URL da imagem de perfil inválida.');
+        throw new Error(
+          'URL de imagem não permitida. Envie a foto por upload ou use um link HTTPS confiável (GitHub, Discord, Imgur, Steam, etc.).'
+        );
       }
       nextAvatar = sanitized;
     }

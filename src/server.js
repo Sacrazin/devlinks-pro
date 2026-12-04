@@ -57,6 +57,13 @@ const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
 
 app.set('trust proxy', 1);
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  next();
+});
 app.use(express.json({ limit: '2mb' }));
 
 // Static assets & uploaded avatars (index disabled so GET / injects Open Graph meta tags)

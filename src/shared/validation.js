@@ -76,15 +76,117 @@ export function normalizeEmail(raw) {
   return clean;
 }
 
-export function sanitizeUrl(rawUrl, { allowMailto = true, allowRelativeUpload = false } = {}) {
-  const value = String(rawUrl ?? '').trim();
-  if (!value) return '';
+const MAX_URL_LENGTH = 2048;
 
-  if (allowRelativeUpload && value.startsWith('/uploads/')) {
-    return value;
+const BLOCKED_URL_DOMAINS = new Set([
+  'grabify.link',
+  'grabify.icu',
+  'grabify.world',
+  'iplogger.org',
+  'iplogger.com',
+  'iplogger.ru',
+  'iplogger.co',
+  '2no.co',
+  'yip.su',
+  'blasze.tk',
+  'blasze.com',
+  'ps3cfw.com',
+  'bmwforum.co',
+  'catsnthing.com',
+  'curiouscat.club',
+  'fortnight.space',
+  'fortnitechat.site',
+  'freegiftcards.co',
+  'gaming-at-my.best',
+  'joinmy.site',
+  'leancoding.co',
+  'locations.quest',
+  'lovebird.guru',
+  'mymassive.yachts',
+  'poweredbysecurity.org',
+  'quickmessage.us',
+  'shrekis.life',
+  'spottyfly.com',
+  'starbucksbadger.com',
+  'stopify.co',
+  'trulove.guru',
+  'websresolver.nl',
+  'yourmy.monster',
+  'ezstat.ru',
+  'maper.info',
+  'wl.gl',
+  'ed.tc',
+  'bc.ax',
+  'tinyurl.is',
+]);
+
+const TRUSTED_AVATAR_DOMAINS = new Set([
+  'github.com',
+  'avatars.githubusercontent.com',
+  'cdn.discordapp.com',
+  'media.discordapp.net',
+  'i.imgur.com',
+  'lh3.googleusercontent.com',
+  'gravatar.com',
+  'www.gravatar.com',
+  'tr.rbxcdn.com',
+  'avatars.steamstatic.com',
+  'avatars.akamai.steamstatic.com',
+  'pbs.twimg.com',
+  'static-cdn.jtvnw.net',
+  'i.scdn.co',
+]);
+
+function matchesDomainSet(hostname, domainSet) {
+  const host = hostname.toLowerCase().replace(/\.+$/, '');
+  if (domainSet.has(host)) return true;
+  for (const domain of domainSet) {
+    if (host.endsWith(`.${domain}`)) return true;
+  }
+  return false;
+}
+
+function isUnsafeHostname(hostname) {
+  const host = hostname.toLowerCase().replace(/\.+$/, '');
+  if (!host || host.length > 253) return true;
+
+  // Block localhost and internal/local network names
+  if (
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal')
+  ) {
+    return true;
   }
 
-  if (allowMailto && /^mailto:[^\s]+@[^\s]+$/i.test(value)) {
+  // Block IPv6 literals, IPv4 literals, and numeric/hex/octal IP encodings
+  if (host.startsWith('[') || host.includes(':')) return true;
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) return true;
+  if (/^(0x[\da-f]+|\d+)$/i.test(host)) return true;
+
+  // Require at least one dot (public-style hostname)
+  if (!host.includes('.')) return true;
+
+  return false;
+}
+
+export function sanitizeUrl(
+  rawUrl,
+  { allowMailto = true, allowRelativeUpload = false, trustedAvatarOnly = false } = {}
+) {
+  const value = String(rawUrl ?? '').trim();
+  if (!value) return '';
+  if (value.length > MAX_URL_LENGTH) return null;
+
+  if (allowRelativeUpload && value.startsWith('/uploads/')) {
+    if (/^\/uploads\/[a-zA-Z0-9._-]+$/.test(value) && !value.includes('..')) {
+      return value;
+    }
+    return null;
+  }
+
+  if (allowMailto && !trustedAvatarOnly && /^mailto:[^\s]+@[^\s]+$/i.test(value)) {
     return value;
   }
 
@@ -96,9 +198,21 @@ export function sanitizeUrl(rawUrl, { allowMailto = true, allowRelativeUpload = 
   try {
     const parsed = new URL(candidate);
     if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      // Block embedded credentials phishing (e.g., https://discord.com@evil.com)
+      if (parsed.username || parsed.password) return null;
+
+      const hostname = parsed.hostname.toLowerCase();
+      if (isUnsafeHostname(hostname)) return null;
+      if (matchesDomainSet(hostname, BLOCKED_URL_DOMAINS)) return null;
+
+      if (trustedAvatarOnly) {
+        if (parsed.protocol !== 'https:') return null;
+        if (!matchesDomainSet(hostname, TRUSTED_AVATAR_DOMAINS)) return null;
+      }
+
       return parsed.toString();
     }
-    if (allowMailto && (parsed.protocol === 'mailto:' || parsed.protocol === 'tel:')) {
+    if (allowMailto && !trustedAvatarOnly && (parsed.protocol === 'mailto:' || parsed.protocol === 'tel:')) {
       return parsed.toString();
     }
   } catch {

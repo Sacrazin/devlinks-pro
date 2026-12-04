@@ -1,6 +1,5 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import {
@@ -100,116 +99,6 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
   CREATE INDEX IF NOT EXISTS idx_resets_user ON password_resets(user_id);
 `);
-
-function hashSeedPassword(password) {
-  const salt = crypto.randomBytes(16).toString('hex');
-  const hash = crypto.scryptSync(password, salt, 64).toString('hex');
-  return { hash, salt };
-}
-
-function seedInitialOwnerIfEmpty() {
-  const count = db.prepare('SELECT COUNT(*) AS c FROM users').get()?.c ?? 0;
-  if (count > 0) return;
-
-  // Try to import existing single-user data from data/devlinks.db if present
-  const legacyPath = path.join(DATA_DIR, 'devlinks.db');
-  let legacyProfile = null;
-  let legacyLinks = [];
-  let legacySocials = [];
-
-  if (fs.existsSync(legacyPath)) {
-    try {
-      const legacyDb = new DatabaseSync(legacyPath, { readOnly: true });
-      legacyProfile = legacyDb
-        .prepare('SELECT display_name, handle, bio, avatar_url, default_theme, footer_text FROM profile WHERE id = 1')
-        .get();
-      legacyLinks = legacyDb
-        .prepare('SELECT title, url, subtitle, icon, is_active, position FROM links ORDER BY position ASC, id ASC')
-        .all();
-      legacySocials = legacyDb
-        .prepare('SELECT platform, url, label, is_active, position FROM socials ORDER BY position ASC, id ASC')
-        .all();
-      legacyDb.close();
-    } catch {
-      // Fall back to default starter seed
-    }
-  }
-
-  const defaultPass = process.env.ADMIN_PASSWORD?.trim() || '123456';
-  const defaultEmail = process.env.OWNER_EMAIL?.trim() || 'sacrazin@devlinks.local';
-  const { hash, salt } = hashSeedPassword(defaultPass);
-
-  db.exec('BEGIN');
-  try {
-    const userRes = db
-      .prepare(
-        `INSERT INTO users (username, email, password_hash, password_salt, role)
-         VALUES (?, ?, ?, ?, 'owner')`
-      )
-      .run('sacrazin', defaultEmail, hash, salt);
-
-    const ownerId = Number(userRes.lastInsertRowid);
-
-    db.prepare(
-      `INSERT INTO profiles (user_id, display_name, handle, bio, avatar_url, default_theme, footer_text)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`
-    ).run(
-      ownerId,
-      legacyProfile?.display_name ?? 'Mateus',
-      legacyProfile?.handle ?? '@sacrazin',
-      legacyProfile?.bio ?? 'Bem-vindo ao meu cantinho de links e plataformas.',
-      legacyProfile?.avatar_url ?? '',
-      legacyProfile?.default_theme === 'light' ? 'light' : 'dark',
-      legacyProfile?.footer_text ?? 'Feito com ♥ por @sacrazin'
-    );
-
-    const insertLink = db.prepare(`
-      INSERT INTO links (user_id, title, url, subtitle, icon, is_active, position)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-    `);
-
-    if (legacyLinks.length > 0) {
-      legacyLinks.forEach((l, idx) => {
-        insertLink.run(ownerId, l.title, l.url, l.subtitle || '', l.icon || '', l.is_active ? 1 : 0, idx);
-      });
-    } else {
-      const starterLinks = [
-        ['Meu Portfólio / GitHub', 'https://github.com/sacrazin', 'Projetos e experimentos de desenvolvimento web', 'code'],
-        ['Melhor jogo já feito', 'https://store.steampowered.com/', 'Você pode editar este link no painel', 'gamepad'],
-      ];
-      starterLinks.forEach(([title, url, subtitle, icon], idx) => {
-        insertLink.run(ownerId, title, url, subtitle, icon, 1, idx);
-      });
-    }
-
-    const insertSocial = db.prepare(`
-      INSERT INTO socials (user_id, platform, url, label, is_active, position)
-      VALUES (?, ?, ?, ?, ?, ?)
-    `);
-
-    if (legacySocials.length > 0) {
-      legacySocials.forEach((s, idx) => {
-        insertSocial.run(ownerId, s.platform, s.url, s.label || '', s.is_active ? 1 : 0, idx);
-      });
-    } else {
-      const starterSocials = [
-        ['discord', 'https://discord.com/', 'Discord'],
-        ['github', 'https://github.com/sacrazin', 'GitHub'],
-        ['steam', 'https://store.steampowered.com/', 'Steam'],
-      ];
-      starterSocials.forEach(([platform, url, label], idx) => {
-        insertSocial.run(ownerId, platform, url, label, 1, idx);
-      });
-    }
-
-    db.exec('COMMIT');
-  } catch (err) {
-    db.exec('ROLLBACK');
-    throw err;
-  }
-}
-
-seedInitialOwnerIfEmpty();
 
 /* ==================== Users ==================== */
 
@@ -337,9 +226,15 @@ export function updateProfile(userId, { display_name, handle, bio, avatar_url, d
     if (!trimmed) {
       nextAvatar = '';
     } else {
-      const sanitized = sanitizeUrl(trimmed, { allowMailto: false, allowRelativeUpload: true });
+      const sanitized = sanitizeUrl(trimmed, {
+        allowMailto: false,
+        allowRelativeUpload: true,
+        trustedAvatarOnly: true,
+      });
       if (!sanitized) {
-        throw new Error('URL da imagem de perfil inválida.');
+        throw new Error(
+          'URL de imagem não permitida. Envie a foto por upload ou use um link HTTPS confiável (GitHub, Discord, Imgur, Steam, etc.).'
+        );
       }
       nextAvatar = sanitized;
     }
