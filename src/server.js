@@ -479,7 +479,7 @@ function renderProfileHtml(req, res, user, statusCode = 200) {
   const fullUrl = `${getRequestOrigin(req)}${req.originalUrl}`;
   const profile = user
     ? getProfile(user.id)
-    : { display_name: 'Perfil não encontrado', handle: '@devlinks', bio: 'Crie sua própria página de links!' };
+    : { display_name: 'Perfil não encontrado', handle: '@linkard', bio: 'Crie sua própria página de links no Linkard!' };
   const html = injectOpenGraphMeta(template, profile, fullUrl);
   res.status(statusCode);
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
@@ -515,6 +515,6 @@ app.use((err, _req, res, _next) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`\n✨ DevLinks Pro (Protótipo Multi-Contas) rodando em: http://localhost:${PORT}`);
+  console.log(`\n✨ Linkard rodando em: http://localhost:${PORT}`);
   console.log(`🔐 Entrar / Criar Conta / Painel: http://localhost:${PORT}/admin\n`);
 });

@@ -133,8 +133,8 @@ async function serveProfilePage(request, env, username) {
     ? await getProfile(env.DB, user.id)
     : {
         display_name: 'Perfil não encontrado',
-        handle: '@devlinks',
-        bio: 'Crie sua própria página de links no DevLinks Pro!',
+        handle: '@linkard',
+        bio: 'Crie sua própria página de links no Linkard!',
       };
 
   const enrichedHtml = injectOpenGraphMeta(html, profile, request.url);

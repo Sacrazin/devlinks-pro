@@ -48,6 +48,7 @@ export const RESERVED_USERNAMES = new Set([
   'system',
   'www',
   'devlinks',
+  'linkard',
 ]);
 
 export function normalizeUsername(raw) {

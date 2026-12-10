@@ -15,7 +15,7 @@ export function buildOpenGraphMeta(profile, requestUrl) {
   const isLight = profile?.default_theme === 'light';
 
   const ogTitle = displayName ? `${displayName} (${handle})` : handle;
-  const pageTitle = `${ogTitle} • DevLinks`;
+  const pageTitle = `${ogTitle} • Linkard`;
   const description = bio || `Confira todos os links e redes sociais de ${ogTitle}.`;
   const themeColor = isLight ? '#6366f1' : '#8b5cf6';
 
@@ -49,7 +49,7 @@ export function buildOpenGraphMeta(profile, requestUrl) {
     `<meta name="description" content="${escapeHtmlAttr(description)}" />`,
     `<meta name="theme-color" content="${escapeHtmlAttr(themeColor)}" />`,
     `<meta property="og:type" content="website" />`,
-    `<meta property="og:site_name" content="DevLinks" />`,
+    `<meta property="og:site_name" content="Linkard" />`,
     `<meta property="og:title" content="${escapeHtmlAttr(ogTitle)}" />`,
     `<meta property="og:description" content="${escapeHtmlAttr(description)}" />`,
   ];

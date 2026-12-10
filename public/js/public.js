@@ -138,8 +138,8 @@ function renderAvatar(profile) {
 
 function renderProfile(profile) {
   document.title = profile.display_name
-    ? `${profile.display_name} (${profile.handle}) • DevLinks`
-    : `${profile.handle} • DevLinks`;
+    ? `${profile.display_name} (${profile.handle}) • Linkard`
+    : `${profile.handle} • Linkard`;
 
   renderAvatar(profile);
   els.displayName.textContent = profile.display_name || '';
@@ -151,10 +151,10 @@ function renderProfile(profile) {
 function renderNotFound(username) {
   applyTheme('dark');
   const cleanUser = escapeHtml(username || '');
-  document.title = cleanUser ? `@${cleanUser} disponível • DevLinks` : 'Perfil não encontrado • DevLinks';
+  document.title = cleanUser ? `@${cleanUser} disponível • Linkard` : 'Perfil não encontrado • Linkard';
   els.avatarContainer.innerHTML = `<div class="avatar-fallback">?</div>`;
   els.displayName.textContent = cleanUser ? `@${cleanUser} está disponível!` : 'Perfil não encontrado';
-  els.handle.textContent = cleanUser ? `/${'@' + cleanUser}` : '@devlinks';
+  els.handle.textContent = cleanUser ? `/${'@' + cleanUser}` : '@linkard';
   els.bio.textContent = cleanUser
     ? 'Ninguém garantiu esse endereço ainda. Que tal criar sua página de links agora?'
     : 'Não encontramos a página solicitada.';
@@ -183,7 +183,7 @@ function renderNotFound(username) {
     </li>
   `;
   els.socialsRow.innerHTML = '';
-  els.footerText.textContent = 'DevLinks Pro';
+  els.footerText.textContent = 'Linkard';
 }
 
 function renderLinks(links, isOwner) {

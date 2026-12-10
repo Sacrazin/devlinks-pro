@@ -87,7 +87,7 @@ export function getLinkIconHtml(icon) {
 }
 
 export function getInitials(displayName, handle) {
-  const source = (displayName || handle || 'DL').replace(/^@/, '').trim();
+  const source = (displayName || handle || 'LK').replace(/^@/, '').trim();
   const parts = source.split(/\s+/).filter(Boolean);
   if (parts.length >= 2) {
     return (parts[0][0] + parts[1][0]).toUpperCase();

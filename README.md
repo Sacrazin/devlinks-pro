@@ -1,4 +1,4 @@
-# DevLinks Pro
+# Linkard
 
 Uma plataforma **Full-Stack multi-usuário** de agregador de links (estilo Linktree) com visual glassmorphism, modo claro/escuro, painel administrativo com pré-visualização ao vivo, recuperação de senha por e-mail, painel de moderação e **meta tags Open Graph dinâmicas por perfil**.
 
@@ -18,7 +18,7 @@ Uma plataforma **Full-Stack multi-usuário** de agregador de links (estilo Linkt
   - Cadastro com `@usuário` único (com proteção de nomes reservados), e-mail e senha (mín. 6 caracteres).
   - Login com **e-mail, `@usuário` ou `usuário` sem `@`**, sessões em cookies `HttpOnly` + `Secure` + `SameSite=Lax` e rate limiting.
   - **Recuperação de senha por e-mail** com token criptográfico de uso único (hash SHA-256, expiração em 30 min e revogação automática de sessões antigas), compatível com **Brevo** e **Resend** (ou simulação local em desenvolvimento).
-- **DevLinks Studio (`/admin`)**:
+- **Linkard Studio (`/admin`)**:
   - **Pré-visualização ao vivo** em moldura de celular (modos escuro e claro).
   - **Upload de avatar** com drag-and-drop e otimização automática no navegador.
   - **CRUD completo de links e plataformas** com reordenação por **arrastar e soltar (drag-and-drop)** ou botões ↑/↓, e opção de ocultar/exibir sem apagar.

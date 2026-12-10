@@ -16,7 +16,7 @@
     }
   },
   "vars": {
-    "EMAIL_FROM_NAME": "DevLinks Pro",
+    "EMAIL_FROM_NAME": "Linkard",
     "EMAIL_FROM_ADDRESS": "seu-email-verificado@exemplo.com"
   },
   "assets": {

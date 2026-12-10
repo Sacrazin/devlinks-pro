@@ -2,6 +2,42 @@
   display: none !important;
 }
 
+.profile-brand-link {
+  position: fixed;
+  top: 20px;
+  left: 20px;
+  z-index: 50;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--stroke-subtle);
+  backdrop-filter: blur(12px);
+  color: var(--text-primary);
+  font-family: var(--font-display);
+  font-size: 0.94rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  transition: all 0.22s ease;
+}
+
+.profile-brand-link:hover {
+  background: var(--surface-hover);
+  border-color: var(--stroke-hover);
+  transform: translateY(-1px);
+}
+
+.profile-brand-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #a855f7, #ec4899);
+  box-shadow: 0 0 12px rgba(168, 85, 247, 0.75);
+  flex-shrink: 0;
+}
+
 .account-menu {
   position: fixed;
   top: 20px;
@@ -467,12 +503,22 @@ html.light .account-dropdown__item--danger:hover {
 
 @media (max-width: 520px) {
   .page-shell {
-    padding: 64px 18px 32px;
+    padding: 68px 18px 32px;
+  }
+
+  .profile-brand-link {
+    top: 14px;
+    left: 14px;
+    padding: 7px 12px;
+    font-size: 0.88rem;
+  }
+
+  .account-menu {
+    top: 14px;
+    right: 14px;
   }
 
   .admin-fab {
-    top: 14px;
-    right: 14px;
     padding: 8px 12px;
   }
 }
