@@ -401,25 +401,75 @@ html.light .mock-phone__notch {
 
 @media (max-width: 860px) {
   .hero {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 36px;
   }
 
   .features {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (max-width: 540px) {
   .home-header__inner {
-    padding: 12px 16px;
+    padding: 10px 14px;
+    gap: 10px;
+  }
+
+  .home-brand {
+    font-size: 0.96rem;
+    gap: 8px;
+  }
+
+  .home-header__actions {
+    gap: 8px;
+  }
+
+  .home-header__actions .theme-switch {
+    transform: scale(0.86);
+    transform-origin: right center;
+  }
+
+  .home-btn {
+    padding: 7px 11px;
+    font-size: 0.8rem;
+  }
+
+  .home-btn--lg {
+    padding: 12px 18px;
+    font-size: 0.92rem;
+    width: 100%;
   }
 
   .claim-form {
     flex-direction: column;
   }
 
+  .claim-input-wrap {
+    padding: 0 12px;
+  }
+
+  .claim-prefix {
+    font-size: 0.8rem;
+  }
+
+  .claim-input-wrap input {
+    font-size: 16px;
+  }
+
   .home-main {
-    padding: 36px 16px 56px;
+    padding: 28px 16px 48px;
+  }
+
+  .hero {
+    margin-bottom: 44px;
+  }
+
+  .hero__subtitle {
+    font-size: 0.95rem;
+  }
+
+  .feature-card {
+    padding: 20px 18px;
   }
 }

@@ -503,7 +503,7 @@ html.light .account-dropdown__item--danger:hover {
 
 @media (max-width: 520px) {
   .page-shell {
-    padding: 68px 18px 32px;
+    padding: 68px 16px 32px;
   }
 
   .profile-brand-link {
@@ -520,5 +520,15 @@ html.light .account-dropdown__item--danger:hover {
 
   .admin-fab {
     padding: 8px 12px;
+  }
+
+  .admin-fab--account {
+    padding: 4px 10px 4px 5px;
+    gap: 6px;
+  }
+
+  .account-menu__handle {
+    max-width: 96px;
+    font-size: 0.8rem;
   }
 }
