@@ -3,7 +3,7 @@
 }
 
 .profile-brand-link {
-  position: fixed;
+  position: absolute;
   top: 20px;
   left: 20px;
   z-index: 50;
@@ -39,7 +39,7 @@
 }
 
 .account-menu {
-  position: fixed;
+  position: absolute;
   top: 20px;
   right: 20px;
   z-index: 50;
